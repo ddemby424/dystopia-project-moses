@@ -5,10 +5,10 @@
               2) Data       — room/building templates + starter levels
               3) Editor     — 2D map editor UI
    ===================================================================== */
-import { createRuntime } from './dmbtech1.js?v=1.6.6';   // 1.6.1: ?v= busts phone caches
-import { installMultiplayer } from './mp/mp-app.js?v=1.6.6';
+import { createRuntime } from './dmbtech1.js?v=1.6.7';   // 1.6.1: ?v= busts phone caches
+import { installMultiplayer } from './mp/mp-app.js?v=1.6.7';
 
-const VERSION = '1.6.6';
+const VERSION = '1.6.7';
 function DFRuntime() { return createRuntime(); }
 
 /* =====================================================================
@@ -2025,6 +2025,10 @@ function boot() {
   window.addEventListener('orientationchange', later); if (window.visualViewport) window.visualViewport.addEventListener('resize', later);
   ['gesturestart', 'gesturechange'].forEach(e => document.addEventListener(e, ev => ev.preventDefault(), { passive: false }));
   let seen = false; try { seen = !!localStorage.getItem(SEEN_KEY); } catch (e) {}
+  if (new URLSearchParams(location.search).get('mode') === 'pro') {   // 1.6.7: Pro is standalone; never stay in the editor
+    location.replace(new URL('pro/index.html#multiplayer', location.href).href);
+    return;
+  }
   const wantLobby = location.hash === '#multiplayer';            // 1.6.3: Pro's title screen links straight to the multiplayer lobby
   if (/^#map=/.test(location.hash)) openFromHash(); else if (/^#pack=/.test(location.hash)) openFromPack(); else if (!seen && !wantLobby) openHelp(true);
   loadPackCatalog();

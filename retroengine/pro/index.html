@@ -20,7 +20,8 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="pro.css?v=1.6.6">
+<link rel="stylesheet" href="pro.css?v=1.6.7">
+<link rel="stylesheet" href="lobby.css?v=1.6.7">
 </head>
 <body>
 <!-- SPLASH: plain HTML + CSS so it shows instantly, before any game code loads. pro.js fills the bar. -->
@@ -38,11 +39,12 @@
     <div id="sp-sub">Sgt. Protagonist is getting out.</div>
     <div id="sp-bar"><i id="sp-fill"></i></div>           <!-- loading bar; width set by pro.js -->
     <div id="sp-status">BOOTING…</div>                    <!-- what is loading right now -->
-    <div id="sp-badge"><small>POWERED BY</small><b>DMB TECH 1</b></div>  <!-- the engine badge -->
+    <div id="sp-badge"><small>BUILT WITH</small><b>DMB TECH 1</b><small>AND RETROENGINE</small></div>
     <div id="sp-credit">Darcy D. Demby · DembySoftwareSystems</div>
   </div>
 </div>
-<div id="game"></div>                                     <!-- DMB Tech 1 draws the levels in here -->
+<div id="game"></div>
+<div id="mp-lobby-host"></div>                                     <!-- DMB Tech 1 draws the levels in here -->
 <div id="card" class="card">                              <!-- story cards sit on top of the game -->
   <div class="scan"></div>                                <!-- CRT scanlines, for grit -->
   <div class="inner">
@@ -55,6 +57,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="pro.js?v=1.6.6"></script>
+<script type="module" src="pro.js?v=1.6.7"></script>
 </body>
 </html>

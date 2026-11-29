@@ -1,5 +1,5 @@
 /* =====================================================================
-   DMB Tech 1 v1.3.6 — standalone first-person engine for the browser.
+   DMB Tech 1 v1.3.7 — standalone first-person engine for the browser.
    ES module. Peer dependency: Three.js r128 (do not bundle).
    See README.md for the public API, .retro format, and import map.
    DMB Tech 1 — Darcy D. Demby, Chief Software Architect,
@@ -11,11 +11,11 @@ import { SkeletonUtils } from 'three/addons/utils/SkeletonUtils.js';
 // Module namespace objects are immutable; the runtime attaches loaders on THREE like the classic build did.
 const THREE = Object.assign({}, THREE_NS, { GLTFLoader, SkeletonUtils });
 
-export const VERSION = '1.3.6';
+export const VERSION = '1.3.7';
 
 export function createRuntime() {
 'use strict';
-const VERSION = '1.3.6';
+const VERSION = '1.3.7';
 const EYE = 0.62;            // eye height above the floor
 const PLAYER_R = 0.22;       // player collision radius (in cells)
 // Remote players: body height to match a real player's eye (EYE / 0.73, the Doom view-to-body ratio),
@@ -1286,7 +1286,7 @@ const PLAYER_MODELS = {
   scifi:  { id: 'scifi',  name: 'Sci Fi Character', src: 'assets/models/player_scifi.glb', h: 1.22, tintColor: '#ff4ad6', license: 'CC-BY' },
   // 1.3.3: Sgt. Protagonist's suit in four colours (Pro's multiplayer). pro: true = only listed in Pro's lobby (?mode=pro).
   // suit = the colour of his chevrons / visor glow and a tint over the armour; the modelId itself syncs it over the relay.
-  pro_cyan:    { id: 'pro_cyan',    name: 'Pro · Cyan',    src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#19c8ff', suit: '#19c8ff', suitMix: 0, thumb: 'pro/assets/thumbs/pro_cyan.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
+  pro_cyan:    { id: 'pro_cyan',    name: 'Pro · Cyan',    src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#19c8ff', suit: '#19c8ff', suitMix: 0.78, thumb: 'pro/assets/thumbs/pro_cyan.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
   pro_crimson: { id: 'pro_crimson', name: 'Pro · Crimson', src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#ff2b3a', suit: '#ff2b3a', suitMix: 0.8, thumb: 'pro/assets/thumbs/pro_crimson.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
   pro_gold:    { id: 'pro_gold',    name: 'Pro · Gold',    src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#ffb21e', suit: '#ffb21e', suitMix: 0.78, thumb: 'pro/assets/thumbs/pro_gold.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
   pro_emerald: { id: 'pro_emerald', name: 'Pro · Emerald', src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#22d46e', suit: '#22d46e', suitMix: 0.75, thumb: 'pro/assets/thumbs/pro_emerald.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' }
@@ -1370,24 +1370,150 @@ function applyTeamTint(root, hex) {
     o.frustumCulled = false;
   });
 }
-// 1.3.3: Pro suit colours. Glow materials (chevrons, visor) take the colour outright; the armour gets a tint of it
-// (suitMix 0 = his stock cyan look). The lobby preview and the in-game avatar both call this, so they always match.
+// 1.3.7: solid, vibrant, reflective suit colours (metallic + clearcoat). No body glow.
+// Chevrons stay as painted metal with a faint tint of the suit colour. The lobby
+// preview and the in-game avatar both call this, so they always match.
+let _suitEnv = null;
+function suitEnv() {
+  if (_suitEnv) return _suitEnv;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+  const g = c.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, 64);
+  sky.addColorStop(0, '#8eb4d4'); sky.addColorStop(0.45, '#1a222c'); sky.addColorStop(0.55, '#141414'); sky.addColorStop(1, '#2a261c');
+  g.fillStyle = sky; g.fillRect(0, 0, 128, 64);
+  g.globalAlpha = 0.55; g.fillStyle = '#e8f4ff'; g.fillRect(8, 6, 22, 5); g.fillRect(70, 10, 16, 3);
+  const tex = new THREE.CanvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping; tex.encoding = THREE.sRGBEncoding;
+  _suitEnv = tex; return tex;
+}
 function applySuitColor(root, def) {
-  const c = new THREE.Color(def.suit || '#19c8ff'), mix = def.suitMix != null ? def.suitMix : 0.4;
+  const c = new THREE.Color(def.suit || '#19c8ff'), mix = def.suitMix != null ? def.suitMix : 0.78, env = suitEnv();
   root.traverse(o => {
     if (!o.isMesh || !o.material) return;
     const one = m => {
-      m = m.clone();
-      const glow = /chevron|glow|halo|visor|light|emiss/i.test(m.name || '') || (m.emissive && m.emissive.getHex() !== 0 && !m.map);
-      if (glow) { if (m.color) m.color.copy(c); if (m.emissive) m.emissive.copy(c); }
-      else if (m.color && mix > 0) { m.color.lerp(c, mix); if (m.emissive) m.emissive.copy(c).multiplyScalar(0.05); }
-      if (m.map) m.map.encoding = THREE.sRGBEncoding;
-      return m;
+      const glow = /chevron|glow|halo|visor|light|emiss/i.test(m.name || '');
+      const col = glow ? c.clone() : (m.color ? m.color.clone().lerp(c, mix) : c.clone());
+      const phys = new THREE.MeshPhysicalMaterial({
+        name: m.name, map: m.map || null, normalMap: m.normalMap || null,
+        metalnessMap: m.metalnessMap || null, roughnessMap: m.roughnessMap || null,
+        color: col, metalness: glow ? 0.65 : 0.88, roughness: glow ? 0.3 : 0.2,
+        clearcoat: 0.8, clearcoatRoughness: 0.16, envMap: env, envMapIntensity: 1.15,
+        emissive: glow ? c.clone() : new THREE.Color(0x000000), emissiveIntensity: glow ? 0.18 : 0,
+        transparent: !!m.transparent, opacity: m.opacity == null ? 1 : m.opacity, side: m.side
+      });
+      if (phys.map) phys.map.encoding = THREE.sRGBEncoding;
+      return phys;
     };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
     o.frustumCulled = false;
   });
 }
+/* ---------- 1.3.7: PBR metal maps for the round drones, energy-demon look for lightning soldiers ---------- */
+let _metalMaps = null;
+function metalMaps(base) {
+  if (_metalMaps) return _metalMaps;
+  const L = new THREE.TextureLoader(), wrap = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.6, 1.6); return t; };
+  const color = wrap(L.load(base + 'pro/assets/tex/metal032_color.jpg')); color.encoding = THREE.sRGBEncoding;
+  const rough = wrap(L.load(base + 'pro/assets/tex/metal032_rough.jpg'));
+  const metal = wrap(L.load(base + 'pro/assets/tex/metal032_metal.jpg'));
+  _metalMaps = { color, rough, metal }; return _metalMaps;
+}
+function applyMetalMaps(root, base) {
+  const maps = metalMaps(base || '');
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const one = m => {
+      if (!(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return m;
+      m = m.clone();
+      m.map = maps.color; m.roughnessMap = maps.rough; m.metalnessMap = maps.metal;
+      m.metalness = 1; m.roughness = 1; m.color.set(0xc5cdd4);
+      m.envMap = m.envMap || suitEnv(); m.envMapIntensity = 1.2;
+      m.needsUpdate = true; return m;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+}
+let _energyTime = { value: 0 };
+function applyEnergyLook(root, holder) {
+  // Deep electric-blue/violet body, white-hot core, animated crackle, fresnel rim, branching arcs.
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const one = m => {
+      const n = (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) ? m.clone() : new THREE.MeshStandardMaterial();
+      n.map = null; n.normalMap = null; n.roughnessMap = null; n.metalnessMap = null; n.emissiveMap = null;
+      n.color = new THREE.Color(0x0a0618); n.emissive = new THREE.Color(0x1a0a6a);
+      n.emissiveIntensity = 0.55; n.metalness = 0.08; n.roughness = 0.42;
+      n.transparent = false; n.opacity = 1;
+      n.onBeforeCompile = sh => {
+        sh.uniforms.uEnergyT = _energyTime;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vEnergyPos;')
+          .replace('#include <fog_vertex>', '#include <fog_vertex>\nvEnergyPos = transformed;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float uEnergyT;\nvarying vec3 vEnergyPos;')
+          .replace('#include <output_fragment>', [
+            '#include <output_fragment>',
+            'vec3 eN = normalize(normal), eV = normalize(vViewPosition);',
+            'float eNdv = clamp(abs(dot(eN, eV)), 0.0, 1.0);',
+            'float eRim = pow(1.0 - eNdv, 2.6);',
+            'float eHas = step(0.05, length(vEnergyPos));',
+            'float eCore = pow(eNdv, 1.4) * mix(0.2, exp(-length(vEnergyPos.xz) * 7.0), eHas);',
+            'float t = uEnergyT;',
+            'vec3 p = mix(vViewPosition, vEnergyPos, eHas) * vec3(9.0, 6.0, 9.0);',
+            'float a = abs(sin(p.x + sin(p.y * 1.7 + t * 6.3) + t * 4.1));',
+            'float b = abs(sin(p.y * 1.35 + sin(p.z * 2.2 - t * 5.2)));',
+            'float c = abs(sin((p.x + p.z) * 0.95 + t * 7.4 + sin(p.y * 3.1)));',
+            'float eBolt = pow(exp(-a * 18.0), 1.5) + 0.5 * pow(exp(-b * 20.0), 1.5) + 0.35 * pow(exp(-c * 22.0), 1.5);',
+            'float eFlick = 0.4 + 0.6 * step(0.42, fract(sin(dot(floor(p + t * 5.0), vec3(12.9, 78.2, 37.1))) * 43758.5));',
+            'vec3 eCol = vec3(0.05, 0.025, 0.18);',
+            'eCol += eCore * vec3(0.8, 0.9, 1.0) * 0.7;',
+            'eCol += min(eBolt, 1.0) * eFlick * vec3(0.75, 0.85, 1.0) * 0.8;',
+            'eCol += eRim * vec3(0.25, 0.5, 1.0) * 0.85;',
+            'gl_FragColor.rgb = eCol;'
+          ].join('\n'));
+      };
+      n.customProgramCacheKey = () => 'energyDemon137c'; n.needsUpdate = true; return n;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+  const light = new THREE.PointLight(0x3a5bff, 2.4, 5.2, 2); light.position.set(0, 0.7, 0); root.add(light);
+  const arcs = [], cols = [0xe8f3ff, 0xb8a0ff, 0x6eb8ff];
+  for (let i = 0; i < 12; i++) {
+    const pos = new Float32Array(27), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: cols[i % 3], transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    root.add(line); arcs.push({ geo, pos, line, ph: Math.random() * 6, fork: i >= 8 });
+  }
+  holder.userData.energy = { light, arcs, t: 0 };
+}
+function writeEnergyBolt(pos, h0, h1, ph, t, fork) {
+  const n = pos.length / 3;
+  for (let k = 0; k < n; k++) {
+    const u = k / (n - 1), ang = ph + u * (fork ? 5.5 : 3.2) + t * (2.5 + (ph % 2));
+    const jag = 0.16 + 0.14 * Math.sin(t * 21 + k * 1.7 + ph);
+    const r = (fork ? 0.22 : 0.14) + jag * Math.sin(u * 6.0 + ph);
+    // mid-fork: kick a branch off the side after the halfway point
+    const kick = fork && u > 0.45 ? (u - 0.45) * 0.45 : 0;
+    pos[k * 3]     = Math.sin(ang) * r + Math.cos(ph) * kick;
+    pos[k * 3 + 1] = h0 + u * (h1 - h0) + 0.05 * Math.sin(t * 19 + k + ph);
+    pos[k * 3 + 2] = Math.cos(ang * 1.25) * r * 0.9 + Math.sin(ph) * kick;
+  }
+}
+function updateEnergy(holder, dt, dead) {
+  const fx = holder && holder.userData && holder.userData.energy; if (!fx) return;
+  fx.t += dt; _energyTime.value = fx.t;
+  const flick = 0.65 + 0.35 * Math.sin(fx.t * 37) + 0.2 * Math.sin(fx.t * 71);
+  fx.light.intensity = dead ? 0 : 1.4 + 1.8 * Math.max(0, flick - 0.35);
+  fx.arcs.forEach((a, i) => {
+    if (dead) { a.line.visible = false; return; }
+    const cycle = (fx.t * (a.fork ? 16 : 11) + a.ph) % 1;
+    const on = a.fork ? cycle > 0.62 : cycle > 0.28;
+    a.line.visible = on; if (!on) return;
+    a.line.material.opacity = 0.55 + 0.45 * flick;
+    const h0 = a.fork ? 0.2 + (i * 0.11 % 0.55) : 0.04 + ((i * 0.17 + fx.t * 0.35) % 0.28);
+    writeEnergyBolt(a.pos, h0, Math.min(1.08, h0 + (a.fork ? 0.5 : 0.9)), a.ph, fx.t, a.fork);
+    a.geo.attributes.position.needsUpdate = true;
+  });
+}
+
 /* ---------- 1.3.0: procedural FX textures (canvas, generated at run time, no downloads) ----------
    Everything here is created ONCE and shared: trail/explosion smoke is one Points buffer per level,
    scorch marks share one geometry + two materials, fireballs come from a fixed pool, rockets and
@@ -1796,7 +1922,10 @@ function createRemotePlayer(modelId, opts) {
     fallback.visible = false; m.userData.baseY = m.position.y;
     root.add(m);
     root.userData.glb = m;
-    if (gltf.animations && gltf.animations.length) {
+    // 1.3.7: Pro's Mixamo rifle clips bunch the cannon into the chest and open
+    // gaps in the armour. Leave the skeleton in its rest pose and use the
+    // procedural breathe / stride already in rp.update (the no-clip path).
+    if (gltf.animations && gltf.animations.length && !def.pro) {
       const mixer = new THREE.AnimationMixer(m.children[0]), acts = {};
       Object.keys(PLAYER_CLIPS).forEach(k => { const c = findClip(gltf.animations, PLAYER_CLIPS[k]); if (c) acts[k] = mixer.clipAction(c); });
       if (!acts.idle && !acts.move) acts.move = mixer.clipAction(gltf.animations[0]);
@@ -2439,6 +2568,8 @@ function play(container, project, opts) {
         addRim(mm, rimC, rimK, spec.crisp ? { key: 0.05, spec: 0.12 } : { key: 0.22, spec: 0.32 * Math.min(1, 0.4 + mm.metalness) });   // shinier = more glint (1.3.5: a crisp boss keeps his blacks)
       } });
       if (spec.crisp) mats.forEach(mm => { mm.fog = false; mm.needsUpdate = true; });   // 1.3.5: no haze on him: dark armour stays dark down a long bright hall
+      if (slot === 'enemy_ddrone' || slot === 'enemy_drone') applyMetalMaps(m, assetBase);  // 1.3.7: scratched-steel PBR on the round bots
+      if (slot === 'enemy_grunt' && ENEMY_DEFS.grunt && (ENEMY_DEFS.grunt.proj === 'zap' || ENEMY_DEFS.grunt.energy)) applyEnergyLook(m, holder);
       if (holder.userData.proc) holder.userData.proc.visible = false; else holder.children.forEach(c => { c.visible = false; });
       holder.add(m); holder.userData.glb = m; holder.userData.glbMats = mats;
       holder.userData.glbH = spec.h || height || 1;               // 1.3.2: model height, so gunAnim's muzzle point scales with it
@@ -3152,6 +3283,7 @@ function play(container, project, opts) {
         e.mesh.updateMatrixWorld(true); tipOf(fx, _tip); fx.body.localToWorld(_tip); crackle(_tip.x, _tip.y, _tip.z, 1, 0.09 + 0.1 * w);
       }
     }
+    if (ud.energy) updateEnergy(e.mesh, dt, e.state === 'dead');          // 1.3.7: body arcs + point light on energy demons
   }
   /* ---------- 1.3.4: the boss's dramatic layer (on top of bodyPose): glowing eyes + chest flare, a deep rear-back roar
      before every attack, a cleave lunge, a head-down charge, a reel on heavy hits, and a long collapse when he dies. ---------- */
@@ -4333,7 +4465,7 @@ function play(container, project, opts) {
     const ctrl = isTouch ? `<div class="dfg-ctrl"><span>Left side</span><span>drag to move</span><span>Right side</span><span>drag to look</span><span>FIRE</span><span>hold to shoot (drag to aim)</span><span>USE</span><span>open doors</span></div>`
       : `<div class="dfg-ctrl"><kbd>WASD</kbd><span>move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</span><kbd>Mouse</kbd><span>look · click to shoot</span><kbd>E</kbd><span>use / open doors</span><kbd>1-6</kbd><span>weapons · wheel / Q to cycle</span><kbd>F</kbd><span>flashlight · <kbd>M</kbd> map · <kbd>Esc</kbd> pause</span></div>`;
     if (kind === 'title') {
-      h = `<h1>${esc(project.name || opts.gameName || 'RetroEngine')}</h1><h2>${levels.length} level${levels.length > 1 ? 's' : ''} · ${opts.gameName ? 'powered by DMB Tech 1' : 'made with RetroEngine'}</h2>
+      h = `<h1>${esc(project.name || opts.gameName || 'RetroEngine')}</h1><h2>${levels.length} level${levels.length > 1 ? 's' : ''} · ${opts.gameName ? 'built with DMB Tech 1 and RetroEngine' : 'made with RetroEngine'}</h2>
         <button class="dfg-btn pri" data-a="start0">Start campaign</button>
         ${levels.length > 1 ? `<div class="dfg-row"><span>Level</span><select data-s="lvl">${levels.map((l, i) => `<option value="${i}">${i + 1}. ${esc(l.name)}</option>`).join('')}</select></div><button class="dfg-btn" data-a="startSel">Play selected level</button>` : ''}
         ${characterPickerHtml()}${opts.onMultiplayer ? '<button class="dfg-btn" data-a="multiplayer">Multiplayer</button>' : ''}<button class="dfg-btn" data-a="settings">Settings</button>${ctrl}`;

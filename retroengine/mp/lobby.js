@@ -26,7 +26,7 @@
  * which is what the 1.2 player models will use.
  */
 
-import { connect } from './mp.js?v=1.6.6';   // 1.6.1: same cache-busted URL as mp-dmbtech1.js (one shared module)
+import { connect } from './mp.js?v=1.6.7';   // 1.6.1: same cache-busted URL as mp-dmbtech1.js (one shared module)
 
 // Fallback lists so the menu works even if the caller passes nothing.
 const DEFAULT_LEVELS = [
@@ -223,6 +223,9 @@ export function mountLobby(container, options) {
   const playPane = el('div', 'mpl-pane mpl-play');                   // left: you + new room
   const roomsPane = el('div', 'mpl-pane mpl-roomspane');             // right: open rooms
   body.appendChild(playPane); body.appendChild(roomsPane);
+  if (options.hideRooms || options.brand === 'pro') {             // 1.6.7: Pro joins by room code, no public room list
+    tabs.hidden = true; roomsPane.hidden = true; root.classList.add('mpl-no-rooms');
+  }
 
   // In-room strip (shown after a successful join).
   const inRoom = el('div', 'mpl-inroom');
@@ -289,6 +292,7 @@ export function mountLobby(container, options) {
   roomNameInput.spellcheck = false;
   const levelSelect = el('select');
   optionList(levelSelect, levels, 'id', 'name');
+  if (options.defaultLevel) levelSelect.value = options.defaultLevel;
   const createRow = el('div', 'mpl-create-row');                    // room name + map side by side when there is room
   createRow.appendChild(field('Room name', roomNameInput, 'mpl-room'));
   createRow.appendChild(field('Map', nativeSelect(levelSelect)));
@@ -317,9 +321,36 @@ export function mountLobby(container, options) {
     modeHint.textContent = m.hint || '';
     root.dataset.mode = id;
   }
-  if (modes.length) setMode(mode);
+  if (modes.length) setMode(options.defaultMode && modes.some(function (m) { return m.id === options.defaultMode; }) ? options.defaultMode : mode);
   const createBtn = el('button', 'mpl-btn primary block', 'Create room');
   createSec.appendChild(createBtn);
+  // 1.6.7: 1–4 player cap on a new room. Default 4. Used as the relay's `max`.
+  let playerCap = options.playerCap || 4;
+  const capField = el('div', 'mpl-field mpl-cap');
+  capField.appendChild(el('label', '', 'Players'));
+  const capSeg = el('div', 'mpl-seg'); capSeg.setAttribute('role', 'radiogroup'); capSeg.setAttribute('aria-label', 'Players');
+  ;[1, 2, 3, 4].forEach(function (n) {
+    const b = el('button', 'mpl-seg-b' + (n === playerCap ? ' on' : ''), String(n)); b.type = 'button'; b.dataset.cap = String(n);
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', n === playerCap ? 'true' : 'false');
+    b.addEventListener('click', function () {
+      playerCap = n;
+      capSeg.querySelectorAll('.mpl-seg-b').forEach(function (x) { const on = x.dataset.cap === String(n); x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); });
+      if (typeof options.onPlayerCap === 'function') options.onPlayerCap(n);
+    });
+    capSeg.appendChild(b);
+  });
+  capField.appendChild(capSeg);
+  createSec.appendChild(capField);
+  // 1.6.7: join a friend's room by the short code the relay already issues.
+  const joinSec = el('div', 'mpl-join-code');
+  joinSec.appendChild(el('label', '', 'Join with a room code'));
+  const codeRow = el('div', 'mpl-code-row');
+  const codeInput = el('input'); codeInput.type = 'text'; codeInput.maxLength = 12; codeInput.placeholder = 'Room code';
+  codeInput.autocomplete = 'off'; codeInput.spellcheck = false; codeInput.id = 'mpl-code';
+  const joinCodeBtn = el('button', 'mpl-btn primary', 'Join'); joinCodeBtn.type = 'button';
+  codeRow.appendChild(codeInput); codeRow.appendChild(joinCodeBtn);
+  joinSec.appendChild(codeRow);
+  createSec.appendChild(joinSec);
   const errEl = el('div', 'mpl-error', '');
   createSec.appendChild(errEl);
   forms.appendChild(createSec);
@@ -374,7 +405,7 @@ export function mountLobby(container, options) {
       const rawName = room.name || room.id;
       const tagM = /^\s*\[(CO-?OP|PVP)\]\s*/i.exec(rawName || '');           // 1.6.3: mode tag -> badge
       const titleEl = el('div', 'mpl-card-title', tagM ? rawName.slice(tagM[0].length) : rawName);
-      if (tagM) { const coop = /CO/i.test(tagM[1]); const bd = el('span', 'mpl-badge ' + (coop ? 'coop' : 'pvp'), coop ? '2P vs AI' : 'PvP'); titleEl.insertBefore(bd, titleEl.firstChild); }
+      if (tagM) { const coop = /CO/i.test(tagM[1]); const bd = el('span', 'mpl-badge ' + (coop ? 'coop' : 'pvp'), coop ? 'Co-op' : 'PvP'); titleEl.insertBefore(bd, titleEl.firstChild); }
       left.appendChild(titleEl);
       const meta = el('div', 'mpl-card-meta');
       const levelName = room.levelName || levelLabel(room.level) || room.level || '';
@@ -403,7 +434,17 @@ export function mountLobby(container, options) {
   function showInRoom(welcome) {
     inRoom.hidden = false;
     const label = (welcome && (welcome.roomName || welcome.room)) || (mp && mp.room) || 'room';
-    inRoomText.textContent = 'In ' + String(label).replace(/^\s*\[(CO-?OP|PVP)\]\s*/i, '');
+    const name = String(label).replace(/^\s*\[(CO-?OP|PVP)\]\s*/i, '');
+    const code = (welcome && welcome.room) || (mp && mp.room) || '';
+    inRoomText.innerHTML = '';
+    inRoomText.appendChild(document.createTextNode('In ' + name));
+    if (code) {
+      const tag = el('div', 'mpl-code-share');
+      tag.appendChild(el('span', 'mpl-code-k', 'Room code'));
+      tag.appendChild(el('b', 'mpl-code-v', String(code)));
+      tag.appendChild(el('span', 'mpl-code-h', 'Share this so friends can join.'));
+      inRoomText.appendChild(tag);
+    }
   }
 
   function hideInRoom() {
@@ -483,9 +524,16 @@ export function mountLobby(container, options) {
       levelName: levelName,
       playerName: profile.name,
       modelId: profile.modelId,
-      max: mDef && mDef.max ? mDef.max : undefined                 // co-op rooms hold 2
+      max: playerCap || (mDef && mDef.max) || 4
     });
   });
+  joinCodeBtn.addEventListener('click', function () {
+    const code = (codeInput.value || '').trim();
+    if (!code) { setError('Enter a room code to join a friend.'); return; }
+    setError('');
+    mp.joinRoom(code, currentProfile());
+  });
+  codeInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); joinCodeBtn.click(); } });
   leaveBtn.addEventListener('click', function () { mp.leaveRoom(); });
 
   // If we already have a cached list (re-mount), draw it.

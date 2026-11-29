@@ -289,3 +289,15 @@
 .mp-lobby.brand-pro .mpl-seg-b.on { background: rgba(25, 200, 255, .14); color: #bfefff; box-shadow: inset 0 0 0 1px rgba(25, 200, 255, .45); }
 .mp-lobby.brand-pro[data-mode="coop"] .mpl-seg-b.on { background: rgba(61, 220, 132, .14); color: #c8f7dc; box-shadow: inset 0 0 0 1px rgba(61, 220, 132, .45); }
 .mp-lobby.brand-pro .mpl-av-stage { background: radial-gradient(60% 70% at 50% 60%, color-mix(in srgb, var(--tint, #19c8ff) 22%, transparent), transparent 70%), #05070a; }
+
+/* 1.6.7: join by code, 1–4 player cap, hide the public room list in Pro */
+.mpl-join-code { margin-top: 12px; }
+.mpl-join-code > label, .mpl-cap > label { display: block; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .75; margin-bottom: 6px; }
+.mpl-code-row { display: flex; gap: 8px; }
+.mpl-code-row input { flex: 1; min-width: 0; min-height: 44px; }
+.mpl-code-share { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.mpl-code-k { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
+.mpl-code-v { font: 700 22px/1 ui-monospace, monospace; letter-spacing: .12em; color: #7fe6ff; }
+.mpl-code-h { flex: 1 1 100%; font-size: 12px; opacity: .7; }
+.mp-lobby.mpl-no-rooms .mpl-body { grid-template-columns: 1fr; }
+.mp-lobby.mpl-no-rooms .mpl-roomspane { display: none; }

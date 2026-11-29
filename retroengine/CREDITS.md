@@ -1,5 +1,7 @@
 # Credits and licenses
 
+**Pro** is a standalone game built with DMB Tech 1 and RetroEngine. It has its own title, menus, saves and URL (`pro/`), and does not open the RetroEngine editor.
+
 Everything in RetroEngine is either original work or released under a license that allows use in games, including commercial use. Each license below was checked on the official source page on 2026-11-20.
 
 ## 3D models: enemies (CC0 1.0, public domain)
@@ -174,3 +176,11 @@ The **med cabinet**, **extinguisher**, **generator**, **floor lamp**, traffic co
 
 ## Your own content
 If you add your own models in Project → Custom 3D models, or share levels that use them, use only assets whose license allows it (for example CC0 or CC BY), and credit their authors.
+
+## PRO 1.6.7: metal drones and energy-demon soldiers
+| Asset | File | Author and source | License |
+|---|---|---|---|
+| Scratched steel (color, roughness, metalness) on the Dystopia drones | `pro/assets/tex/metal032_color.jpg`, `metal032_rough.jpg`, `metal032_metal.jpg` | **ambientCG** (Lennart Demes), Metal032, https://ambientcg.com/view?id=Metal032 · https://creativecommons.org/publicdomain/zero/1.0/ | CC0 1.0 |
+| Energy-demon look (blue-white body, crackle arcs, point light) on the lightning soldiers | applied at runtime to `assets/models/soldier_swat.glb` | Original procedural work in DMB Tech 1 | original |
+
+The reflective Pro suit colours (metallic clearcoat, no body glow) are original work over Darcy D. Demby's existing Meshy suit (`pro/assets/pro_suit.glb`).

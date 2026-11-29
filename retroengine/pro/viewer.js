@@ -3,6 +3,7 @@
 import * as THREE from 'three';                                          // Three.js r128 (same pin as the game)
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';        // loads the .glb model file
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; // drag to spin, pinch to zoom
+import { dressSuit, makeSuitEnv, PRO_CYAN } from './suit.js?v=1.6.7';   // 1.6.7: solid reflective suit colour
 
 // mountPro(canvas, options) draws Pro inside a <canvas> and returns { ready, dispose }.
 //   options.src        path to the .glb (default: the slim suit next to this file)
@@ -20,9 +21,11 @@ export function mountPro(canvas, options) {
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 50);        // narrow lens = less distortion on a tall figure
   camera.position.set(0.6, 0.15, 5.4);                          // far enough back that the cannon arm never leaves the frame
   // Lights: cold sky fill, warm ground bounce, a hard key light and a cyan rim to match his cannon coils.
-  scene.add(new THREE.HemisphereLight(0x9fb0c8, 0x2a2218, 0.65));
-  const key = new THREE.DirectionalLight(0xfff1dc, 1.6); key.position.set(2, 3, 2.5); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x4fd8ff, 0.9); rim.position.set(-2.5, 1.2, -2.5); scene.add(rim);
+  const env = makeSuitEnv(THREE); scene.environment = env;               // 1.6.7: metal / clearcoat needs a reflection
+  scene.add(new THREE.HemisphereLight(0x9fb0c8, 0x2a2218, 0.7));
+  const key = new THREE.DirectionalLight(0xfff1dc, 1.85); key.position.set(2, 3, 2.5); scene.add(key);
+  const rim = new THREE.DirectionalLight(0x7ae0ff, 0.7); rim.position.set(-2.5, 1.2, -2.5); scene.add(rim);
+  renderer.toneMappingExposure = 1.05;
   const pivot = new THREE.Group(); scene.add(pivot);                  // we spin this group, not the camera
   let controls = null;
   if (o.controls) {
@@ -62,13 +65,12 @@ export function mountPro(canvas, options) {
       const c = box.getCenter(new THREE.Vector3()), s = 2 / Math.max(box.getSize(new THREE.Vector3()).y, 1e-4);
       m.scale.setScalar(s); m.position.copy(c).multiplyScalar(-s);     // middle of his body sits on the pivot
       pivot.add(m);
-      if (g.animations && g.animations.length) {                       // 1.6.5: the suit is rigged: play his idle
-        mixer = new THREE.AnimationMixer(m);
-        const idle = g.animations.find(a => /idle/i.test(a.name)) || g.animations[0];
-        mixer.clipAction(idle).play();
-      }
-      if (o.charge) charge = buildCharge(m, box.min.y);                // glow lives inside the model, so it spins with him
-      m.traverse(c => { if (c.isMesh && /^chevron_/.test(c.material.name)) { c.material.toneMapped = false; chev.push(c.material); } });  // no tone mapping: keep the blue saturated   // 1.6.0: Sgt. chevrons glow and pulse
+      // 1.6.7: do not play the Mixamo rifle-aim idle — it bunches the cannon
+      // into the chest, opens a gap in the waist and lumps the helmet. The rest
+      // pose is the clean armour. The turntable plus a tiny procedural sway is enough.
+      dressSuit(THREE, m, o.suit || PRO_CYAN, env);
+      if (o.charge) charge = buildCharge(m, box.min.y);                // weapon charge lives inside the model, so it spins with him
+      m.traverse(c => { if (c.isMesh && c.material && /^chevron_/.test(c.material.name)) { chev.push(c.material); } });  // 1.6.7: painted metal chevrons, a soft pulse only
       window.PRO_VIEWER_ANIM = { clips: (g.animations || []).map(a => a.name), skinned: !!mixer };   // test hook
       res(true);
     }, undefined, () => res(false));                                   // failure: resolve false so the page can say so

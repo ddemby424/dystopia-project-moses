@@ -1,7 +1,7 @@
 {
   "id": "pro",
   "name": "PRO",
-  "version": "1.6.6",
+  "version": "1.6.7",
   "saveKey": "retroengine.pro.campaign.v2",
   "legacySaveKeys": [
     "retroengine.pro.campaign.v1"
@@ -865,7 +865,7 @@
       "slug": "catacomb-relay",
       "file": "catacomb-relay.retro",
       "name": "6 · Catacomb Relay",
-      "brief": "THE CATACOMB RELAY. Bone vaults and humming relay racks. This is where they beam the SEED chip to AntiLegend's altar. Destroy every twin-cannon trooper guarding the relay, and the shrine gate opens when the last one drops.",
+      "brief": "THE CATACOMB RELAY. Bone vaults and humming relay racks. This is where they beam the SEED chip to AntiLegend's altar. Destroy every twin-cannon trooper guarding the relay. When the last one drops, the signal traces back up through Pandemonium's offices — the only way to the shrine.",
       "goal": {
         "type": "kill",
         "enemy": "trooper",

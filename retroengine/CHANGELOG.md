@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.6.7 (2026-11-29): standalone Pro, a metallic suit, steel drones, lightning soldiers, in-game multiplayer
+
+Darcy D. Demby, Chief Software Architect, DembySoftwareSystems.
+
+Pro is a standalone game built with DMB Tech 1 **1.3.7** and RetroEngine **1.6.7**. The editor is RetroEngine **1.6.7**, on the same engine. Pro has its own title, menus, saves and URL, and does not open the editor.
+
+- **Pro is its own game.** Title → menu → play, with **Quit to Title** on the pause menu. Multiplayer opens inside Pro (`pro/index.html`) and no longer jumps into the RetroEngine editor. Bookmarks of `index.html?mode=pro#multiplayer` redirect to Pro. Continue, New Game, Chapter Select (chapters 1–10, with a tick on cleared chapters) and per-chapter saves (save format v3: current chapter, cleared list, farthest reached, last multiplayer prefs) work in both single-player and multiplayer.
+- **Sgt. Protagonist's suit.** The Mixamo rifle-aim idle was bunching the cannon into the chest, opening a gap in the waist and lumping the helmet. The title, story cards and multiplayer avatars now stand in the clean rest pose, with a procedural breathe/stride. The glow look is gone: the armour is a **solid, vibrant, reflective** metal (MeshPhysicalMaterial, clearcoat PBR) in Cyan, Crimson, Gold or Emerald.
+- **Steel drones.** The round Dystopia drones use a small CC0 scratched-steel PBR set (ambientCG Metal032: color, roughness, metalness).
+- **Lightning soldiers.** Stock silhouette soldiers (the zap-firing grunts) are energy demons: a deep electric-blue/violet body, a white-hot core, an animated crackle across the mesh, brighter branching arcs, a fresnel rim and a blue point light, on the existing SWAT rig.
+- **Multiplayer polish.** The campaign dash button and Pro HUD are in multiplayer too. 1–4 players (co-op can start solo vs AI). Join a friend with the short **room code** the `/ws` relay already issues (the public room list is hidden in Pro; no server changes). Host, join, player cap, chapter pick and ready-up all use **Pro-styled menus** inside `pro/` (Pro’s own lobby sheet — not the RetroEngine lobby page or its styling). In a match, **teammate arrows** (like the exit arrow, with a name and suit colour) help you find each other. A small **text chat** with touch preset phrases rides on the existing `shot` messages (HTML escaped, 80-character cap). Voice chat is out of scope for now; a later WebRTC data/media channel could sit beside the relay without replacing it.
+- **Chapter codes.** One hashed skip code per chapter 2–10, entered from the title menu, jumps straight to that chapter like an old-school password. Codes are stored as SHA-256 hashes in the JS (no plaintext).
+- **Cache-busting:** every page, stylesheet and local module import carries `?v=1.6.7`, the service worker uses `pro-files-1.6.7`, and `pro/version.json` reports 1.6.7 / DMB Tech 1 1.3.7.
+- Everything from 1.6.6 is unchanged: the ten chapters, office floors, security guards, props and the shuffled soundtrack.
+
+
 ## 1.6.6 (2026-11-28): ten chapters with three office floors, rifle-armed security guards, set-dressing props, a bigger shuffled soundtrack
 
 Darcy D. Demby, Chief Software Architect, DembySoftwareSystems.

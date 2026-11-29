@@ -115,6 +115,15 @@ export function installJuice(RT, opts) {
       <div class="pj-dmg"></div><div class="pj-speed"></div>
       <div class="pj-track" aria-live="polite"><i>♪</i><span><small></small><b></b></span></div>
       <div class="pj-dash" role="button" aria-label="Dash">DASH<i></i></div>
+      <div class="pj-mates" aria-hidden="true"></div>
+      <div class="pj-chat" hidden>
+        <div class="pj-chat-log" aria-live="polite"></div>
+        <div class="pj-chat-presets"></div>
+        <form class="pj-chat-form" action="#">
+          <input class="pj-chat-in" type="text" maxlength="80" placeholder="Chat" autocomplete="off" spellcheck="false">
+          <button type="submit" class="pj-chat-send">Send</button>
+        </form>
+      </div>
       <div class="pj-pts"><small>PTS</small><b>0</b><span class="pj-pop"></span></div>
       <div class="pj-regen"><i></i>REGEN</div>
       <div class="pj-ready"><small>STAGING POINT · OUT OF SIGHT</small><b>GET READY</b><span></span></div>
@@ -127,13 +136,71 @@ export function installJuice(RT, opts) {
     for (let k = -8; k < 16; k++) { const t = document.createElement('span'); t.textContent = labels[(k % 8 + 8) % 8]; t.style.left = (k * 45 * PX_DEG) + 'px'; if (t.textContent.length === 1) t.className = 'big'; strip.appendChild(t); }
     const dash = q('.pj-dash');
     dash.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); sfx.init(); doDash(); });
-    return { el, q, strip, mark: q('.pj-mark'), obj: q('.pj-obj'), dist: q('.pj-dist'), way: q('.pj-way'), wayI: q('.pj-way i'), lvl: q('.pj-lvl'), host: q('.pj-host'),
+    const ui = { el, q, strip, mark: q('.pj-mark'), obj: q('.pj-obj'), dist: q('.pj-dist'), way: q('.pj-way'), wayI: q('.pj-way i'), lvl: q('.pj-lvl'), host: q('.pj-host'),
       feed: q('.pj-feed'), hit: q('.pj-hit'), pips: q('.pj-pips'), wn: q('.pj-wn'), hpI: q('.pj-bar.hp i'), hpB: q('.pj-bar.hp b'), shI: q('.pj-bar.sh i'), shB: q('.pj-bar.sh b'),
       pts: q('.pj-pts b'), pop: q('.pj-pop'), regen: q('.pj-regen'), ready: q('.pj-ready'), readyN: q('.pj-ready span'), hpBar: q('.pj-bar.hp'),
-      keys: q('.pj-keys'), track: q('.pj-track'), streak: q('.pj-streak'), dmg: q('.pj-dmg'), speed: q('.pj-speed'), dash, dashI: q('.pj-dash i'), cache: {} };
+      keys: q('.pj-keys'), track: q('.pj-track'), streak: q('.pj-streak'), dmg: q('.pj-dmg'), speed: q('.pj-speed'), dash, dashI: q('.pj-dash i'),
+      mates: q('.pj-mates'), chat: q('.pj-chat'), chatLog: q('.pj-chat-log'), chatIn: q('.pj-chat-in'), chatPresets: q('.pj-chat-presets'), cache: {} };
+    wireChat(ui);
+    return ui;
   }
   const PX_DEG = 2.2;                                            // compass: pixels per degree of turn
   function set(key, node, prop, val) { if (ui.cache[key] !== val) { ui.cache[key] = val; if (prop === 'text') node.textContent = val; else if (prop === 'html') node.innerHTML = val; else node.style[prop] = val; } }
+
+  /* ---- 1.6.7: text chat (over the /ws shot channel) + teammate arrows ---- */
+  const PRESETS = ['ON ME', 'NEED BACKUP', 'COMING', 'HOLD', 'NICE', 'GG'];
+  const CHAT_MAX = 80;
+  let net = { getPeers: null, sendChat: null, colors: null };
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function wireChat(u) {
+    const form = u.chat.querySelector('.pj-chat-form');
+    form.addEventListener('submit', ev => { ev.preventDefault(); ev.stopPropagation(); sendChatText(u.chatIn.value); u.chatIn.value = ''; });
+    u.chatIn.addEventListener('pointerdown', ev => ev.stopPropagation());
+    u.chatIn.addEventListener('keydown', ev => ev.stopPropagation());
+    PRESETS.forEach(p => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = p; b.className = 'pj-chat-pre';
+      b.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); sendChatText(p); });
+      u.chatPresets.appendChild(b);
+    });
+  }
+  function sendChatText(raw) {
+    const text = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
+    if (!text || !net.sendChat) return;
+    net.sendChat(text);
+    pushChat('You', text, true);
+  }
+  function pushChat(name, text, me) {
+    if (!ui || !ui.chatLog) return;
+    const row = document.createElement('div'); row.className = 'pj-chat-row' + (me ? ' me' : '');
+    row.innerHTML = '<b>' + esc(name) + '</b> ' + esc(String(text).slice(0, CHAT_MAX));
+    ui.chatLog.appendChild(row);
+    while (ui.chatLog.children.length > 8) ui.chatLog.removeChild(ui.chatLog.firstChild);
+    ui.chatLog.scrollTop = ui.chatLog.scrollHeight;
+    ui.chat.hidden = false;
+  }
+  function peerColor(p, i) {
+    const models = (RT && RT.PLAYER_MODELS) || {};
+    const d = models[p.modelId] || models[p.id];
+    return (d && (d.tintColor || d.suit)) || ['#19c8ff', '#ff2b3a', '#ffb21e', '#22d46e'][i % 4];
+  }
+  function updateMates(G) {
+    if (!ui || !ui.mates) return;
+    const list = (net.getPeers && net.getPeers()) || [];
+    if (!list.length) { if (ui.cache.mc !== 0) { ui.cache.mc = 0; ui.mates.innerHTML = ''; } return; }
+    const html = list.map((p, i) => {
+      if (p.x == null || p.y == null) return '';
+      const rel = wrap(Math.atan2(p.y - G.py, p.x - G.px) - G.yaw), deg = rel * 180 / Math.PI;
+      const d = Math.hypot(p.x - G.px, p.y - G.py);
+      const col = peerColor(p, i);
+      const name = p.name || 'Player';
+      // same idea as the exit arrow: rotate around the player, hide when very close
+      return '<div class="pj-mate" style="--c:' + col + ';opacity:' + (d < 1.4 ? '0' : '1') + '">'
+        + '<div style="transform:rotate(' + deg.toFixed(0) + 'deg)"><i></i>'
+        + '<span style="transform:rotate(' + (-deg).toFixed(0) + 'deg)">' + esc(name) + ' · ' + Math.round(d) + 'm</span></div></div>';
+    }).join('');
+    if (ui.cache.mh !== html) { ui.cache.mh = html; ui.mates.innerHTML = html; }
+    ui.cache.mc = list.length;
+  }
 
   /* ---- 2. dash ---- */
   function doDash() { if (H && H.dash && H.dash()) { st.dashes++; return true; } return false; }
@@ -194,6 +261,7 @@ export function installJuice(RT, opts) {
       set('wayv', ui.way, 'opacity', d < 2.2 ? '0' : '1');
     }
     st.obj = ob;
+    updateMates(G);
     // 1. recharge chirp once the cannon has been quiet for a moment after a burst
     if (!st.charged && t - st.lastShot > 0.35) { st.charged = true; if (!W.ammo) sfx.charge(); }
     // 5. thruster hum from hovering enemies close by
@@ -267,11 +335,17 @@ export function installJuice(RT, opts) {
 
   return {
     sfx, stats: st,
+    setNet(n) {                                                   // 1.6.7: multiplayer peers + chat
+      net = Object.assign(net, n || {});
+      if (ui && ui.chat) ui.chat.hidden = !net.sendChat;
+    },
+    onChat(name, text) { pushChat(name || 'Player', text, false); },
     attach(handle, root) {
       if (ui) { ui.el.remove(); ui = null; }                    // a previous run left its overlay
       H = handle; G0 = null; ui = build(root); st.feed = []; st.streak = 0;
       window.addEventListener('keydown', onKey); root.addEventListener('pointerdown', onGesture, true); window.addEventListener('keydown', onGesture, true);
       if (!raf) raf = requestAnimationFrame(frame);
+      if (net.sendChat && ui.chat) ui.chat.hidden = false;
     },
     detach() {
       window.removeEventListener('keydown', onKey); window.removeEventListener('keydown', onGesture, true);

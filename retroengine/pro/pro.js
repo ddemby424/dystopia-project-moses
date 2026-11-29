@@ -1,12 +1,13 @@
-// PRO — a standalone game powered by DMB Tech 1 (ten chapters, Lab -> Offices -> Marble Shrine -> broadcast).
-// 1.6.1: every local import carries ?v=1.6.6 so phones never mix a cached old module with new ones.
+// PRO — a standalone game built with DMB Tech 1 and RetroEngine (ten chapters, Lab -> Offices -> Marble Shrine -> broadcast).
+// 1.6.1: every local import carries ?v=1.6.7 so phones never mix a cached old module with new ones.
 // This page only *hosts* DMB Tech 1: it loads the ten chapter maps, adds story cards between them,
 // seals each exit until that level's goal is met, and saves how far you got in localStorage.
-import { createRuntime } from '../dmbtech1.js?v=1.6.6';          // the DMB Tech 1 engine (same file the editor uses)
-import { mountPro } from './viewer.js?v=1.6.6';                  // Pro's turntable for the intro and ending cards
-import { sprayTitle } from './spray.js?v=1.6.6';                 // spray-paints the PRO title on the splash
-import { installJuice } from './juice.js?v=1.6.6';
-import { initInstall, onInstallChange, isInstalled, canPrompt, installSteps, promptInstall, offlineStatus, checkLatest, updateNow, APP_VERSION } from './install.js?v=1.6.6';   // 1.6.1: Play Online / Install App               // 1.6.0: hitmarkers, dash, streaks, orbs, Pro HUD, Web Audio SFX
+import { createRuntime } from '../dmbtech1.js?v=1.6.7';          // the DMB Tech 1 engine (same file the editor uses)
+import { mountPro } from './viewer.js?v=1.6.7';                  // Pro's turntable for the intro and ending cards
+import { sprayTitle } from './spray.js?v=1.6.7';                 // spray-paints the PRO title on the splash
+import { installJuice } from './juice.js?v=1.6.7';
+import { initInstall, onInstallChange, isInstalled, canPrompt, installSteps, promptInstall, offlineStatus, checkLatest, updateNow, APP_VERSION } from './install.js?v=1.6.7';   // 1.6.1: Play Online / Install App               // 1.6.0: hitmarkers, dash, streaks, orbs, Pro HUD, Web Audio SFX
+import { installMultiplayer } from '../mp/mp-app.js?v=1.6.7';         // 1.6.7: the lobby lives inside Pro, never the editor
 
 initInstall();                                           // 1.6.1: catch beforeinstallprompt early + register sw.js
 const RT = createRuntime();                              // one engine instance for the whole campaign
@@ -21,21 +22,42 @@ let CFG = null, LEVELS = [], handle = null, viewer = null;
 // grew from 4 to 7, so an old index pointed at the wrong map (old "2" = Factory, new "2" = The Drains).
 // Saving the map's slug instead means a re-ordered campaign can never drop you into the wrong chapter again,
 // and anything that is not a version-2 save (old key, old shape, unknown map) simply starts fresh at Chapter 1.
-const SAVE_VERSION = 2;                                                      // bump when the save shape changes
-function slugOf(i) { const lv = CFG.levels[i]; return lv ? lv.file.replace(/\.retro$/, '') : ''; }   // 'site12-dataworks'
-function indexOfSlug(slug) { return CFG.levels.findIndex(lv => lv.file.replace(/\.retro$/, '') === slug); }  // -1 = unknown
+const SAVE_VERSION = 3;                                                      // 1.6.7: cleared chapters + MP prefs
+function slugOf(i) { const lv = CFG.levels[i]; return lv ? lv.file.replace(/\.retro$/, '') : ''; }
+function indexOfSlug(slug) { return CFG.levels.findIndex(lv => lv.file.replace(/\.retro$/, '') === slug); }
+function emptySave() { return { level: 0, done: false, cleared: [], farthest: 0, mp: { players: 4, mode: 'coop', slug: '' } }; }
 function loadSave() {
-  const fresh = { level: 0, done: false };                                   // Chapter 1, not finished
+  const fresh = emptySave();
   try {
-    const s = JSON.parse(localStorage.getItem(CFG.saveKey));                 // null when there is no save yet
-    if (!s || s.version !== SAVE_VERSION) return fresh;                      // missing or an older shape: start over
-    const i = indexOfSlug(s.slug);                                           // look the chapter up by map name
-    return i < 0 ? fresh : { level: i, done: !!s.done };                    // a map that left the campaign: start over
-  } catch (e) { return fresh; }                                              // broken JSON or private mode
+    const s = JSON.parse(localStorage.getItem(CFG.saveKey));
+    if (!s) return fresh;
+    // v2: { version: 2, slug, done }. v3 adds cleared[] + farthest + mp.
+    const i = indexOfSlug(s.slug);
+    const level = i < 0 ? 0 : i;
+    const cleared = Array.isArray(s.cleared) ? s.cleared.filter(x => indexOfSlug(x) >= 0) : [];
+    const farthest = Math.max(level, Number(s.farthest) || 0, ...cleared.map(indexOfSlug));
+    const mp = s.mp && typeof s.mp === 'object' ? { players: Math.min(4, Math.max(1, s.mp.players || 4)), mode: s.mp.mode === 'pvp' ? 'pvp' : 'coop', slug: s.mp.slug || '' } : fresh.mp;
+    return { level, done: !!s.done, cleared, farthest, mp };
+  } catch (e) { return fresh; }
 }
-function writeSave(s) {                                                      // s = { level: index, done }
-  try { localStorage.setItem(CFG.saveKey, JSON.stringify({ version: SAVE_VERSION, slug: slugOf(s.level), done: !!s.done })); } catch (e) {}   // private mode: just don't save
+function writeSave(s) {
+  const cur = Object.assign(emptySave(), loadSave(), s || {});
+  if (s && s.level != null) cur.level = s.level;
+  if (s && 'done' in s) cur.done = !!s.done;
+  if (s && s.cleared) cur.cleared = s.cleared;
+  if (s && s.farthest != null) cur.farthest = Math.max(cur.farthest, s.farthest);
+  if (s && s.mp) cur.mp = Object.assign({}, cur.mp, s.mp);
+  cur.farthest = Math.max(cur.farthest || 0, cur.level || 0);
+  try { localStorage.setItem(CFG.saveKey, JSON.stringify({ version: SAVE_VERSION, slug: slugOf(cur.level), done: !!cur.done, cleared: cur.cleared || [], farthest: cur.farthest || 0, mp: cur.mp })); } catch (e) {}
 }
+function markCleared(index) {
+  const s = loadSave();
+  const slug = slugOf(index);
+  if (slug && (s.cleared || []).indexOf(slug) < 0) s.cleared = (s.cleared || []).concat([slug]);
+  s.farthest = Math.max(s.farthest || 0, index + 1, s.level || 0);
+  writeSave(s);
+}
+
 function dropOldSaves() {                                                    // 1.6.1: clear pre-1.6.1 keys so they can never come back
   (CFG.legacySaveKeys || []).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
 }
@@ -90,14 +112,14 @@ function startAt(index) {
     offHand: 1,                                               // 1.6.2: the arm cannon is his right arm; every other weapon is held left-handed
     musicNote: "Darcy D. Demby's tracks © DembySoftwareSystems, used in Pro with permission. Other tracks: CC0 or CC BY 4.0 (Kevin MacLeod, Shane Ivers, cinameng, Tsorthan Grove); see CREDITS.",   // 1.6.6: the list now mixes Darcy's songs with CC0 / CC BY tracks, each credited in the player
     musicShuffle: true,                                       // 1.6.6: shuffled rotation: Darcy's songs about 1 in 4-5, never the same track twice in a row
-    quitLabel: 'Campaign menu',
+    quitLabel: 'Quit to Title',
     lively: true,                                             // 1.6.3: every enemy strides / hovers / recoils / flashes (no cardboard cut-outs)
     pack: CFG.pack || { inventory: false, regen: false },    // 1.6.3: points / score only (campaign.json can turn regen or the Pack on)
     safeSpawn: CFG.safeSpawn || { grace: 4 },                 // 1.6.3: start every chapter out of sight with a short "get ready" window
     toughness: CFG.toughness || null,                         // 1.6.4: Pro's harder campaign (HP / damage / fire rate / reactions, ramping per chapter)
     lighting: CFG.lighting ? Object.assign({}, CFG.lighting, CFG.levels[index].lighting || {}) : null,   // 1.6.4: brighter ambient, bounce, fixtures and glowing accents (a chapter can tune its own)
-    pauseExtras: [{ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App' }, { id: 'multiplayer', label: 'Multiplayer lobby' }],
-    onMenu: id => { if (id === 'install') installClick(); else if (id === 'multiplayer') openMultiplayer(); },
+    pauseExtras: [{ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App' }],
+    onMenu: id => { if (id === 'install') installClick(); },
     onQuit: () => { if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); },
     onEvent: (ev, arg) => { JUICE.onEvent(ev, arg); if (ev === 'won') levelDone(arg); }  // 'won' fires when you step on an open exit pad
   });
@@ -121,31 +143,35 @@ function levelDone(i) {
       hideCard();
       const b = host.querySelector('[data-a="next"]');         // the engine's own "Next level" button keeps your guns and ammo
       if (b) b.click(); else startAt(next);                    // fallback: open the next map fresh
-    } }, { id: 'menu', label: 'Campaign menu', go: () => { if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); } }] });
+    } }, { id: 'menu', label: 'Quit to Title', go: () => { if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); } }] });
 }
 function endingCard() {
   const e = CFG.ending;
   showCard({ kind: 'ending', kicker: e.kicker, title: e.title, lines: e.lines, stats: chapterStats(), hero: true, broadcast: true,
     buttons: [{ id: 'again', label: 'Play again', pri: true, go: () => { writeSave({ level: 0, done: false }); startAt(0); } },
-              { id: 'menu', label: 'Campaign menu', go: () => { if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); } }] });
+              { id: 'menu', label: 'Quit to Title', go: () => { if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); } }] });
 }
 function titleCard() {
+  closeLobbyUi();
   const s = loadSave(), at = clampLevel(s.level), i = CFG.intro, btns = [];
-  const resume = at > 0 && !s.done;                                          // a real save mid-campaign
-  // 1.6.1: the opening choice. "Play Online" plays right here in the browser (continuing your save if there is one);
-  // "Download / Install App" installs Pro to the home screen / desktop. Start Chapter 1 + Chapter Select sit below.
-  if (resume) btns.push({ id: 'resume', label: 'Play Online · Continue ' + CFG.levels[at].name.replace(/^\d+ · /, ''), pri: true, go: () => briefCard(at) });
-  else btns.push({ id: 'new', label: 'Play Online · Chapter 1', pri: true, go: () => { writeSave({ level: 0, done: false }); briefCard(0); } });
-  // 1.6.3: the install button is always here (installed already = it opens the sheet showing the offline status).
+  const resume = (at > 0 || (s.cleared && s.cleared.length)) && !s.done;
+  if (resume) btns.push({ id: 'resume', label: 'Continue · ' + CFG.levels[at].name.replace(/^\d+ · /, ''), pri: true, go: () => briefCard(at) });
+  else btns.push({ id: 'new', label: 'New Game · Chapter 1', pri: true, go: () => { writeSave({ level: 0, done: false }); briefCard(0); } });
   btns.push({ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App', go: installClick });
-  // 1.6.3: Multiplayer opens RetroEngine's lobby (character picker + 3D preview) straight from Pro's start screen.
   btns.push({ id: 'multiplayer', label: 'Multiplayer', go: openMultiplayer });
   if (resume) btns.push({ id: 'new', label: 'Start Chapter 1', go: () => { writeSave({ level: 0, done: false }); briefCard(0); } });
   if (s.done) btns.push({ id: 'ending', label: 'Watch the broadcast', go: endingCard });
   btns.push({ id: 'preview', label: 'Inspect the suit', go: () => { location.href = 'preview.html'; } });
   showCard({ kind: 'title', kicker: i.kicker, title: i.title, lines: i.lines, hero: true, buttons: btns });
-  chapterSelect(resume ? at : 0);                                            // 1.6.1: pick any chapter 1–10
+  chapterSelect(resume ? at : 0);
+  addSkipField();
+  if (location.hash === '#multiplayer' && !window.PRO_MP_OPENED) {
+    window.PRO_MP_OPENED = true;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    openMultiplayer();
+  }
 }
+
 // 1.6.3 Install button (title card, splash corner and the pause menu): the browser's one-tap dialog when it offered one,
 // otherwise a friendly sheet with this browser's steps, an "Install to Home Screen" button and the offline-ready badge.
 async function installClick() {
@@ -160,7 +186,7 @@ function installSheet(head) {
   if (!m) {
     m = document.createElement('div'); m.id = 'install-sheet'; m.className = 'isheet'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
     m.innerHTML = '<div class="isheet-box"><button class="isheet-x" aria-label="Close">×</button>'
-      + '<img src="assets/icon-192.png" alt="" class="isheet-ico"><div class="isheet-k">PRO · DMB TECH 1</div><h2></h2>'
+      + '<img src="assets/icon-192.png" alt="" class="isheet-ico"><div class="isheet-k">PRO · BUILT WITH DMB TECH 1 AND RETROENGINE</div><h2></h2>'
       + '<ol class="isheet-steps"></ol>'
       + '<div class="isheet-ver wait"><i></i><span>Checking for the latest version…</span><button data-ib="check" class="mini">Check again</button><button data-ib="update" class="upd">Update now</button></div>'
       + '<div class="isheet-off"><i></i><span></span></div>'
@@ -227,27 +253,155 @@ async function refreshOffline() {
   box.className = 'isheet-off ' + cls; txt.textContent = msg;
   window.PRO_OFFLINE = Object.assign({ state: cls, msg }, st);              // test hook
 }
-// 1.6.3: Multiplayer = RetroEngine's lobby (pick a character on the 3D turntable, host or join a room).
-function openMultiplayer() { location.href = new URL('../index.html?mode=pro#multiplayer', location.href).href; }   // ?mode=pro = Pro's preset (4 suit colours, PvP / 2P vs AI)
+// 1.6.7: hashed chapter-skip codes (SHA-256 of the uppercase password). No plaintext in this file.
+const SKIP = {
+  '0d621abdf45b65adfe3907d70169fc838c3a957e013819664526fc542b796900': 1,
+  'c16233f80f5840abfbd25e0b81b80371e25fe8a0aac977698fd30f4241ce0a4b': 2,
+  '1faf1c435d23b581f1beb4822c8d0e75e63e2ab3c37218f510100a8f89907638': 3,
+  '363f7714f9be3795683118e90eb8f8fa4a48f99c3e7ffe0d9ace95fe996d4215': 4,
+  'fcb3686e32f940c1539baf063256cbd17bc6b020b2054e38c7e27f7f0503872b': 5,
+  '1b4184d7d967203870e9a07aeb9fe426044813ce34417405d7580614ec053c17': 6,
+  'd9d5bafc76043f5cac9a5cc870aa245aac8e3b7316e331422eb010a4cd587984': 7,
+  'c651874aed776ae74ab9ec8b0fe6d435f4d150f68bff33b6f11cf98183d34d0b': 8,
+  'cc4730ac2a9d8174afbf5a3d903b56febb3eed39dec3c855da90b752caa251fc': 9
+};
+async function hashSkip(s) {
+  const v = String(s || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!v || !crypto.subtle) return '';
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function trySkip(raw, msgEl) {
+  const hex = await hashSkip(raw);
+  if (SKIP[hex] == null) { if (msgEl) msgEl.textContent = 'That code does not match.'; return false; }
+  const index = SKIP[hex];
+  writeSave({ level: index, done: false, farthest: index });
+  if (msgEl) msgEl.textContent = '';
+  briefCard(index);
+  return true;
+}
+function addSkipField() {
+  const btns = $('cbtns'); if (!btns || btns.querySelector('.pro-code')) return;
+  const row = document.createElement('div'); row.className = 'pro-code';
+  const lab = document.createElement('label'); lab.htmlFor = 'pro-code'; lab.textContent = 'Code';
+  const inp = document.createElement('input'); inp.id = 'pro-code'; inp.type = 'text'; inp.maxLength = 16; inp.placeholder = 'Chapter code'; inp.autocomplete = 'off'; inp.spellcheck = false;
+  const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Go';
+  const msg = document.createElement('div'); msg.className = 'pro-code-msg';
+  const run = () => trySkip(inp.value, msg);
+  go.addEventListener('click', run);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+  row.appendChild(lab); row.appendChild(inp); row.appendChild(go); row.appendChild(msg);
+  btns.appendChild(row);
+}
+
+// 1.6.7: Multiplayer stays on this page (DMB Tech 1 + the /ws relay). Never open the editor.
+let MP = null, lobbyOpen = false;
+function closeLobbyUi() {
+  const host = $('mp-lobby-host');
+  if (host) { host.classList.remove('on'); host.innerHTML = ''; }
+  lobbyOpen = false;
+  if (MP && MP.teardown) { try { MP.teardown(); } catch (e) {} }
+}
+function proLevelList() {
+  return (CFG.levels || []).map((lv, k) => ({ id: 'l' + k, name: 'Ch ' + (k + 1) + ' · ' + String(lv.name || '').replace(/^\d+ · /, '') }));
+}
+function ensureMp() {
+  if (MP) return MP;
+  const hostNeed = $('mp-lobby-host');
+  if (!hostNeed) return null;
+  MP = installMultiplayer({
+    RT, pro: true, toast: (m) => { try { console.info('Pro MP', m); } catch (e) {} },
+    getProject: () => ({ name: CFG.name, levels: LEVELS }),
+    proLevelList: proLevelList(),
+    playtest: (idx, extra) => startAtMp(idx, extra || {}),
+    stopPlaytest: () => { JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } },
+    getPlayHandle: () => handle,
+    onLobbyClose: () => { closeLobbyUi(); titleCard(); },
+    onPlayStart: (h, socket) => {
+      const root = (h && h.root) || host.querySelector('.dfg-root') || host;
+      JUICE.attach(h, root);
+      const nameOf = (id) => {
+        if (!socket) return 'Player';
+        if (id === socket.id) return 'You';
+        const peers = (socket.getPeers && socket.getPeers()) || [];
+        const p = peers.find(x => x.id === id);
+        return (p && p.name) || 'Player';
+      };
+      JUICE.setNet({
+        getPeers: () => (socket && socket.getPeers && socket.getPeers()) || [],
+        sendChat: (text) => { if (socket && socket.sendChat) socket.sendChat(text); }
+      });
+      if (socket && socket.on) socket.on('chat', msg => JUICE.onChat(nameOf(msg.id), msg.text));
+    },
+    playExtras: (idx) => {
+      const lv = CFG.levels[idx] || {};
+      return {
+        toughness: CFG.toughness || null,
+        lighting: CFG.lighting ? Object.assign({}, CFG.lighting, lv.lighting || {}) : null,
+        musicNote: "Darcy D. Demby's tracks © DembySoftwareSystems, used in Pro with permission. Other tracks: CC0 or CC BY 4.0 (Kevin MacLeod, Shane Ivers, cinameng, Tsorthan Grove); see CREDITS.",
+        onQuit: () => { JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } closeLobbyUi(); titleCard(); }
+      };
+    },
+    playerCap: (loadSave().mp && loadSave().mp.players) || 4,
+    defaultLevel: (() => { const s = loadSave(); const i = s.mp && s.mp.slug ? indexOfSlug(s.mp.slug) : s.level; return 'l' + Math.max(0, i); })(),
+    defaultMode: (loadSave().mp && loadSave().mp.mode) || 'coop',
+    onPlayerCap: n => writeSave({ mp: { players: n } })
+  });
+  return MP;
+}
+function startAtMp(index, extra) {
+  hideCard();
+  if (handle) { JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
+  const vm = CFG.viewModel;
+  const project = { name: CFG.name, levels: LEVELS, models: vm ? { [vm.slot]: Object.assign({}, vm, { src: new URL(vm.src, import.meta.url).href }) } : {} };
+  const lv = CFG.levels[index] || {};
+  handle = RT.play(host, project, Object.assign({
+    level: index, assetBase: '../', gameName: 'Pro', exitGate, ringShots: true, offHand: 1,
+    musicNote: "Darcy D. Demby's tracks © DembySoftwareSystems, used in Pro with permission. Other tracks: CC0 or CC BY 4.0 (Kevin MacLeod, Shane Ivers, cinameng, Tsorthan Grove); see CREDITS.",
+    musicShuffle: true, quitLabel: 'Quit to Title', lively: true,
+    pack: CFG.pack || { inventory: false, regen: false },
+    safeSpawn: CFG.safeSpawn || { grace: 4 },
+    toughness: CFG.toughness || null,
+    lighting: CFG.lighting ? Object.assign({}, CFG.lighting, lv.lighting || {}) : null,
+    pauseExtras: [{ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App' }],
+    onMenu: id => { if (id === 'install') installClick(); },
+    onQuit: () => { JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } closeLobbyUi(); titleCard(); },
+    onEvent: (ev, arg) => { JUICE.onEvent(ev, arg); if (ev === 'won') { markCleared(index); } }
+  }, extra || {}));
+  writeSave({ mp: { slug: slugOf(index), mode: extra && extra.coop ? 'coop' : (extra && extra.multiplayer ? 'pvp' : (loadSave().mp || {}).mode) }, farthest: index });
+  JUICE.attach(handle, host.querySelector('.dfg-root') || host);
+  return handle;
+}
+function openMultiplayer() {
+  hideCard();
+  const box = $('mp-lobby-host'); if (!box) return;
+  box.classList.add('on'); lobbyOpen = true;
+  const api = ensureMp();
+  if (api && api.openLobby) api.openLobby();
+}
+
 // Title card is on screen and install state changed (prompt became available / app got installed): redraw it.
 onInstallChange(() => { if (card.dataset.kind === 'title') titleCard(); });
-// 1.6.1: Chapter Select. A styled native <select> (so Android shows its own picker) plus a Play button.
-// It defaults to Chapter 1 on a fresh save, or to the chapter you reached.
+// 1.6.1 / 1.6.7: Chapter Select for all ten chapters. Cleared chapters get a tick.
 function chapterSelect(def) {
-  const row = document.createElement('div'); row.className = 'chsel';        // label + dropdown + button on one line
+  const row = document.createElement('div'); row.className = 'chsel';
   const lab = document.createElement('label'); lab.htmlFor = 'chsel'; lab.textContent = 'Chapter select';
-  const wrap = document.createElement('span'); wrap.className = 'chsel-box';  // holds the chevron icon
-  const sel = document.createElement('select'); sel.id = 'chsel'; sel.setAttribute('aria-label', 'Chapter select');  // label is hidden on short screens
-  CFG.levels.forEach((lv, k) => {                                            // "Chapter 1 · The Lab" … "Chapter 10 · The Marble Shrine"
+  const wrap = document.createElement('span'); wrap.className = 'chsel-box';
+  const sel = document.createElement('select'); sel.id = 'chsel'; sel.setAttribute('aria-label', 'Chapter select');
+  const s = loadSave();
+  CFG.levels.forEach((lv, k) => {
     const o = document.createElement('option'); o.value = k;
-    o.textContent = 'Chapter ' + (k + 1) + ' · ' + lv.name.replace(/^\d+ · /, ''); sel.appendChild(o);
+    const cleared = (s.cleared || []).indexOf(slugOf(k)) >= 0;
+    o.textContent = 'Chapter ' + (k + 1) + ' · ' + lv.name.replace(/^\d+ · /, '') + (cleared ? ' ✓' : '');
+    sel.appendChild(o);
   });
   sel.value = String(def);
   const play = document.createElement('button'); play.dataset.btn = 'chapter'; play.textContent = 'Play chapter';
-  play.addEventListener('click', () => briefCard(+sel.value));               // brief card first, like every chapter
+  play.addEventListener('click', () => briefCard(+sel.value));
   wrap.appendChild(sel); row.appendChild(lab); row.appendChild(wrap); row.appendChild(play);
   $('cbtns').appendChild(row);
 }
+
 function briefCard(index) {                                  // short mission text right before a chapter loads
   const lv = CFG.levels[index];
   showCard({ kind: 'brief', kicker: 'CHAPTER ' + (index + 1) + ' OF ' + LEVELS.length, title: lv.name.toUpperCase(), lines: [lv.brief],
@@ -365,5 +519,5 @@ async function boot() {
 }
 // Test hook for the automated checks (the game never reads it).
 window.PRO_SPLASH = { spray, viewer: splashViewer };          // test hook: spray progress + charge level
-window.PRO_CAMPAIGN = { installClick, installSheet, closeSheet, openMultiplayer, canPrompt, juice: JUICE, get handle() { return handle; }, get cfg() { return CFG; }, get levels() { return LEVELS; }, loadSave: () => loadSave(), startAt, titleCard, exitGate };
+window.PRO_CAMPAIGN = { installClick, installSheet, closeSheet, openMultiplayer, canPrompt, juice: JUICE, get handle() { return handle; }, get cfg() { return CFG; }, get levels() { return LEVELS; }, loadSave: () => loadSave(), startAt, startAtMp, titleCard, exitGate, trySkip, get mp() { return MP; } };
 boot();

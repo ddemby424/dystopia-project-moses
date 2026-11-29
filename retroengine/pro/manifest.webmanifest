@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Pro",
   "short_name": "Pro",
-  "description": "Pro: Sgt. Protagonist escapes Pandemonium Inc. Powered by DMB Tech 1.",
+  "description": "Pro: Sgt. Protagonist escapes Pandemonium Inc. A standalone game built with DMB Tech 1 and RetroEngine.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

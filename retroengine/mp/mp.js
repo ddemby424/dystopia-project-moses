@@ -62,6 +62,10 @@ const READY_TAG = 'ready';
 //   fx:s:<hp>:<yaw>:<state>      minotaur pose (host, throttled)
 //   fx:e:<enemy index>:<dmg>     1.6.3 co-op: my hit on enemy #i (your copy of that enemy takes it too)
 const FX_TAG = 'fx:';
+// 1.6.7: text chat also rides on 'shot' (the relay only forwards state/shot/hit).
+// weapon is 'chat:' + encodeURIComponent(text). Receivers never treat it as a real shot.
+const CHAT_TAG = 'chat:';
+const CHAT_MAX = 80;
 
 function decodeFx(msg) {
   const parts = String(msg.weapon).slice(FX_TAG.length).split(':');
@@ -326,6 +330,12 @@ export function connect(url, room, profile, options) {
         if (fx) emit('fx', fx);
         return;
       }
+      if (typeof msg.weapon === 'string' && msg.weapon.indexOf(CHAT_TAG) === 0) {
+        let text = msg.weapon.slice(CHAT_TAG.length);
+        try { text = decodeURIComponent(text); } catch (e) { /* keep raw */ }
+        emit('chat', { id: msg.id, text: String(text).slice(0, CHAT_MAX) });
+        return;
+      }
       emit('shot', msg);
       return;
     }
@@ -539,6 +549,12 @@ export function connect(url, room, profile, options) {
     return sendRaw({ type: 'shot', x: r(fx.x), y: r(fx.y), z: r(fx.z), yaw: 0, weapon: FX_TAG + tag });
   }
 
+  function sendChat(text) {
+    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
+    if (!text) return false;
+    return sendRaw({ type: 'shot', x: 0, y: 0, z: 0, yaw: 0, weapon: CHAT_TAG + encodeURIComponent(text) });
+  }
+
   function sendHit(hit) {
     hit = hit || {};
     if (!hit.targetId) return false;
@@ -619,6 +635,7 @@ export function connect(url, room, profile, options) {
     sendMatch: sendMatch,
     sendReady: sendReady,
     sendFx: sendFx,
+    sendChat: sendChat,
     isReady: function (id) { return (id == null || id === myId) ? myReady : !!readyById.get(id); },
     get joinOrder() { return joinOrder.slice(); },
     setLineClear: function (fn) { lineClear = (typeof fn === 'function') ? fn : null; },

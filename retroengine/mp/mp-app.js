@@ -11,15 +11,15 @@
  *   3. wss://dembysoftwaresystems.com/ws   on https
  *   4. otherwise, same host as the page, path /ws
  */
-import { mountLobby } from './lobby.js?v=1.6.6';   // 1.6.1: ?v= so phones fetch the new lobby
-import { attachMultiplayer } from './mp-dmbtech1.js?v=1.6.6';
-import { makeAvatarPicker, thumbFor } from './avatar-picker.js?v=1.6.6';   // miniature previews (1.6.1: thumbs resolve from this file)
+import { mountLobby } from './lobby.js?v=1.6.7';   // 1.6.1: ?v= so phones fetch the new lobby
+import { attachMultiplayer } from './mp-dmbtech1.js?v=1.6.7';
+import { makeAvatarPicker, thumbFor } from './avatar-picker.js?v=1.6.7';   // miniature previews (1.6.1: thumbs resolve from this file)
 
 const NAME_KEY = 'retroengine.playerName';
 
 /* 1.6.3: Pro's preset (?mode=pro, opened from Pro's title screen).
    The lobby lists Sgt. Protagonist's suit in 4 colours (the modelId carries the colour, so every player sees yours),
-   Pro's seven chapter maps, and a mode toggle: Player vs Player, or 2 Players vs AI (co-op against the chapter's
+   Pro's ten chapter maps, and a mode toggle: Player vs Player, or Co-op vs AI (co-op against the chapter's
    enemies and bosses). The relay only knows rooms by name, so the mode rides in the room name as a tag:
    "[CO-OP] Night Shift" / "[PVP] Night Shift". The tag is drawn as a badge in the room list. */
 export function proPreset() {
@@ -27,7 +27,7 @@ export function proPreset() {
 }
 export const MODES = [
   { id: 'pvp', label: 'Player vs Player', short: 'PvP', tag: '[PVP]', hint: 'Last soldier standing. No damage until FIGHT!' },
-  { id: 'coop', label: '2 Players vs AI', short: 'Co-op', tag: '[CO-OP]', max: 2, hint: 'Team up against the chapter\'s enemies and bosses.' }
+  { id: 'coop', label: 'Co-op vs AI', short: 'Co-op', tag: '[CO-OP]', hint: 'Team up against the chapter\'s enemies and bosses. 1 to 4 players.' }
 ];
 // Mode from a room name: '[CO-OP] …' = co-op, anything else = PvP (every pre-1.6.3 room).
 export function modeOfName(name) { return /^\s*\[CO-?OP\]/i.test(String(name || '')) ? 'coop' : 'pvp'; }
@@ -250,7 +250,7 @@ export function installMultiplayer(api) {
   function countdownLeft() { return Math.max(0, (fightAt - now()) / 1000); }
   function canDamage() { return phase !== 'waiting' && countdownLeft() <= 0; }
   // 1.6.3: room mode. Co-op = no player-vs-player damage (only enemies and bosses hurt you).
-  const pro = proPreset();
+  const pro = !!(api && api.pro) || proPreset();
   let roomMode = 'pvp', lastCreated = '';
   function pvpOn() { return roomMode !== 'coop' && canDamage(); }
   function setCountdown(sec) {
@@ -304,7 +304,7 @@ export function installMultiplayer(api) {
   function toggleReady() { if (curMp && phase === 'waiting') { curMp.sendReady(!curMp.isReady()); waitKey = ''; } }
   function hostStart() {
     if (!curMp || !isHost || phase !== 'waiting') return false;
-    if (roster(curMp).length < 2) return false;
+    if (roomMode !== 'coop' && roster(curMp).length < 2) return false;   // 1.6.7: co-op can start solo vs AI
     startCountdown();
     return true;
   }
@@ -350,14 +350,14 @@ export function installMultiplayer(api) {
     const meReady = curMp.isReady();
     waitEl.style.display = 'block';
     waitEl.innerHTML = '<div style="font:700 20px system-ui,sans-serif;color:#ffd24a">Waiting for players</div>'
-      + '<div data-mp-count style="margin:4px 0 8px;color:#9fb0c2">' + rc + '/' + n + ' ready' + (n < 2 ? ' \u00b7 need 2 players' : '') + '</div>'
+      + '<div data-mp-count style="margin:4px 0 8px;color:#9fb0c2">' + rc + '/' + n + ' ready' + (roomMode !== 'coop' && n < 2 ? ' \u00b7 need 2 players' : '') + '</div>'
       + list.map(function (r) {
         return '<div data-mp-row style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid #222a35">'
           + '<span>' + esc(r.name) + (r.me ? ' (you)' : '') + (r.host ? ' \u2605' : '') + ' <span style="color:#8a97a8">' + esc(r.char) + '</span></span>'
           + '<b style="color:' + (r.ready ? '#5be37a' : '#ff6a5a') + '">' + (r.ready ? 'Ready' : 'Not ready') + '</b></div>';
       }).join('')
       + '<button data-mp="ready" style="' + big + 'background:' + (meReady ? '#3a4250' : '#2fae5a') + ';color:#fff">' + (meReady ? 'Not ready' : 'Ready') + ' <small style="opacity:.6">(Y)</small></button>'
-      + (isHost ? '<button data-mp="start" ' + (n < 2 ? 'disabled ' : '') + 'style="' + big + 'background:' + (n < 2 ? '#2a2f38;color:#667' : '#d9822b;color:#fff') + '">Start now <small style="opacity:.6">(G)</small></button>' : '')
+      + (isHost ? '<button data-mp="start" ' + ((roomMode !== 'coop' && n < 2) ? 'disabled ' : '') + 'style="' + big + 'background:' + ((roomMode !== 'coop' && n < 2) ? '#2a2f38;color:#667' : '#d9822b;color:#fff') + '">Start now <small style="opacity:.6">(G)</small></button>' : '')
       + '<div style="margin-top:8px;color:#7d8a9a;font-size:13px">Starts when everyone is Ready' + (isHost ? ', or press Start.' : ' or the host presses Start.') + ' No damage until FIGHT!</div>';
   }
 
@@ -617,7 +617,16 @@ export function installMultiplayer(api) {
         const coop = roomMode === 'coop';
         // 1.6.3 co-op: both clients run the chapter's enemies (hits are shared over the relay), the host drives the boss.
         const extra = { autoPlay: true, spawnIndex: spawnIndex, skipEnemies: !coop, coop: coop, multiplayer: true, driveBoss: !!isHost, getPeers: function () { return mp.getPeers ? mp.getPeers() : []; } };
-        if (pro && coop) { extra.lively = true; extra.pack = { inventory: false, regen: false }; }   // Pro's feel in Pro's co-op: lively enemies + points
+        if (pro) {                                                    // 1.6.7: Pro MP uses the same rules and feel as the campaign
+          extra.lively = true;
+          extra.pack = { inventory: false, regen: false };
+          extra.ringShots = true;
+          extra.offHand = 1;
+          extra.gameName = 'Pro';
+          extra.quitLabel = 'Quit to Title';
+          extra.musicShuffle = true;
+          if (api.playExtras) Object.assign(extra, api.playExtras(idx, coop));
+        }
         if (spawnPoint) extra.spawnPoint = spawnPoint;
         if (override) extra.levelOverride = override;
         let handle = api.getPlayHandle && api.getPlayHandle();
@@ -631,6 +640,7 @@ export function installMultiplayer(api) {
           else if (api.applySpawnIndex) api.applySpawnIndex(handle, spawnIndex);
         }
         attachToHandle(handle, socket);
+        if (api.onPlayStart) api.onPlayStart(handle, socket);
         const info = {
           id: loadedId,
           name: (handle && handle.game && handle.game.L && handle.game.L.name) || loadedName
@@ -668,19 +678,20 @@ export function installMultiplayer(api) {
         onCharacterChange: setPlayerModel,
         renderCharacterPicker: makeAvatarPicker(RT),   // thumbnails + live turntable
         onNameChange: setPlayerName,
-        onClose: function () { closeLobby(false); if (pro) location.href = new URL('pro/', location.href).href; },   // Pro's lobby: Back = Pro's title screen
+        onClose: function () { closeLobby(false); if (api.onLobbyClose) api.onLobbyClose(); else if (pro) location.href = new URL('pro/', location.href).href; },
         onCreate: function (name) { lastCreated = name; },
         onJoin: function (welcome, profile) {
           startGameForRoom(welcome, profile, lobbyUi && lobbyUi.mp);
         }
-      }, pro ? { brand: 'pro', title: 'Pro · Multiplayer', modes: MODES, charLabel: 'Suit colour', youLabel: 'Sgt. Protagonist' } : {}));
+      }, pro ? { brand: 'pro', title: 'Pro · Multiplayer', modes: MODES, charLabel: 'Suit colour', youLabel: 'Sgt. Protagonist', hideRooms: true, playerCap: api.playerCap || 4, defaultLevel: api.defaultLevel, defaultMode: api.defaultMode, onPlayerCap: api.onPlayerCap } : {}));
     }
     Promise.resolve(levelsP).then(function (pack) {
+      if (pro && api.proLevelList && api.proLevelList.length) return mount(api.proLevelList);
       const levels = levelList(project, pack || [], starters);
       if (!pro) return mount(levels);
       return proLevels(pack || []).then(function (pl) { mount(pl.length ? pl : levels); });
     }).catch(function () {
-      mount(levelList(project, [], starters));
+      mount((pro && api.proLevelList) || levelList(project, [], starters));
     });
   }
   // 1.6.3: Pro's seven chapters, in campaign order and with Pro's chapter names ("Ch 3 · The Drains").

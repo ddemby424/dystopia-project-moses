@@ -1,7 +1,7 @@
 {
   "_about": "Pro's live version check: the Download / Install App sheet fetches this file fresh (version.json?t=…, never cached) and compares it with the running build. Bump it with every release.",
-  "version": "1.6.6",
-  "engine": "1.3.6",
-  "date": "2026-11-28",
-  "notes": "Set dressing and security guards: low-poly props through the chapters, rifle-armed guards who patrol and fire semi-auto bursts, and a bigger gritty soundtrack that shuffles with no repeats."
+  "version": "1.6.7",
+  "engine": "1.3.7",
+  "date": "2026-11-29",
+  "notes": "Standalone Pro, built with DMB Tech 1 and RetroEngine: metallic suit (rest pose), steel drones, lightning soldiers, in-game multiplayer with dash, chat, teammate arrows, room codes and chapter skip codes."
 }
