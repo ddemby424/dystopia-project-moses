@@ -523,7 +523,10 @@ export function installMultiplayer(api) {
           resendAt = now() + 2000;
           mp.sendMatch(countdownLeft());
         }
-        if (phase === 'countdown' && countdownLeft() <= 0) phase = 'fight';
+        if (phase === 'countdown' && countdownLeft() <= 0) {
+          phase = 'fight';
+          const hh = api.getPlayHandle && api.getPlayHandle(); if (hh && hh.setCombat) hh.setCombat(true);   // 2.0 r3: the host's own copy starts fighting too (only guests heard the 0 from onMatch)
+        }
         showWaiting();
         showCountdown();
       };

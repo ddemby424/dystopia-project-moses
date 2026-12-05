@@ -339,6 +339,7 @@ function ensureMp() {
       return {
         toughness: CFG.toughness || null,
         cannon: CFG.cannon || null,                           // the same one-cannon kit in multiplayer
+        tactics: CFG.tactics || null,                         // 2.0 r3: the same soldier tactics in co-op (each client already runs the room's enemies; kills sync through ehit)
         lighting: CFG.lighting ? Object.assign({}, CFG.lighting, lv.lighting || {}) : null,
         musicNote: "Darcy D. Demby's tracks © DembySoftwareSystems, used in Pro with permission. Other tracks: CC0 or CC BY 4.0 (Kevin MacLeod, Shane Ivers, cinameng, Tsorthan Grove); see CREDITS.",
         onQuit: () => { JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } closeLobbyUi(); titleCard(); }
@@ -370,7 +371,14 @@ function startAtMp(index, extra) {
     pauseExtras: [{ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App' }],
     onMenu: id => { if (id === 'install') installClick(); },
     onQuit: () => { JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } closeLobbyUi(); titleCard(); },
-    onEvent: (ev, arg) => { JUICE.onEvent(ev, arg); if (ev === 'won') { markCleared(index); } }
+    onEvent: (ev, arg) => {
+      JUICE.onEvent(ev, arg); if (ev === 'won') { markCleared(index); }
+      // 2.0 r3: drive the room like the editor does. Pro never forwarded these, so the Ready countdown never reached FIGHT!,
+      // poses only moved on the relay's own messages, and co-op kills / rockets / boss moves never reached the other players.
+      if (!MP || !extra || !(extra.multiplayer || extra.coop)) return;
+      if (ev === 'tick' || ev === 'idle') { if (MP.tick) MP.tick(arg); }
+      else if ((ev === 'proj' || ev === 'grenade' || ev === 'boom' || ev === 'boss_warp' || ev === 'boss_rise' || ev === 'boss_pose' || ev === 'boss_hit' || ev === 'ehit') && MP.engineEvent) MP.engineEvent(ev, arg);
+    }
   }, extra || {}));
   writeSave({ mp: { slug: slugOf(index), mode: extra && extra.coop ? 'coop' : (extra && extra.multiplayer ? 'pvp' : (loadSave().mp || {}).mode) }, farthest: index });
   JUICE.attach(handle, host.querySelector('.dfg-root') || host);

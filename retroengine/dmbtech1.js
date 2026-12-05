@@ -3122,7 +3122,7 @@ function play(container, project, opts) {
     if (!TAC || !G) return;
     if (!G.campA || Math.hypot(G.px - G.campA.x, G.py - G.campA.y) > 1.6) { G.campA = { x: G.px, y: G.py }; G.campT = 0; } else G.campT = (G.campT || 0) + dt;
     G.eNadeCd = Math.max(0, (G.eNadeCd || 0) - dt);
-    if (G.campT > TAC.camp[dIx()] && G.eNadeCd <= 0 && G.graceT <= 0) {
+    if (G.campT > TAC.camp[dIx()] && G.eNadeCd <= 0 && G.graceT <= 0 && G.combat !== false) {   // 1.5.1: co-op: not before the room's FIGHT!
       let best = null, bd = 11.5;
       for (const e of G.enemies) { if (e.state === 'dead' || !isSoldier(e) || e.stunT > 0 || e.state === 'idle') continue; const d = Math.hypot(e.x - G.px, e.y - G.py); if (d > 3.2 && d < bd && los(e.x, e.y, G.px, G.py)) { bd = d; best = e; } }
       if (best) { enemyNade(best); G.eNadeCd = TAC.nadeCd[dIx()]; G.campT = 0; }
@@ -3377,8 +3377,8 @@ function play(container, project, opts) {
     G.fxBooms.push({ x, y, z, t: G.time, owner, src: src || "" }); if (G.fxBooms.length > 12) G.fxBooms.shift();
     if (owner === 'player' || owner === 'barrel') fire('boom', { x, y, z, dmg, rad, owner, src: src || (owner === 'barrel' ? 'b' : 'r') });
     if (!dmg || owner === 'remote') return;
-    G.enemies.forEach(e => { if (e.state === 'dead') return; const d = Math.hypot(e.x - x, e.y - y); if (d < rad && los(x, y, e.x, e.y)) damageEnemy(e, dmg * (1 - d / rad * 0.6), owner === 'player'); });
-    G.props.forEach(p => { if (!p.dead && p.hp) { const d = Math.hypot(p.x - x, p.y - y); if (d < rad && los(x, y, p.x, p.y)) damageProp(p, dmg); } });
+    if (!(opts.multiplayer && owner === 'enemy')) G.enemies.forEach(e => { if (e.state === 'dead') return; const d = Math.hypot(e.x - x, e.y - y); if (d < rad && los(x, y, e.x, e.y)) damageEnemy(e, dmg * (1 - d / rad * 0.6), owner === 'player'); });
+    if (!(opts.multiplayer && owner === 'enemy')) G.props.forEach(p => { if (!p.dead && p.hp) { const d = Math.hypot(p.x - x, p.y - y); if (d < rad && los(x, y, p.x, p.y)) damageProp(p, dmg); } });   // 1.5.1: co-op: an enemy frag hurts only you (enemies and barrels stay in sync across the room)
     const pd = Math.hypot(G.px - x, G.py - y); if (pd < rad && Math.abs(G.pz + 0.4 - z) < rad && los(x, y, G.px, G.py)) damagePlayer(dmg * (1 - pd / rad * 0.7) * (owner === 'player' ? 0.5 : 1), x, y);
   }
 
