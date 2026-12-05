@@ -1,5 +1,5 @@
 /* =====================================================================
-   DMB Tech 1 v1.5.0 — standalone first-person engine for the browser.
+   DMB Tech 1 v1.5.1 — standalone first-person engine for the browser.
    ES module. Peer dependency: Three.js r128 (do not bundle).
    See README.md for the public API, .retro format, and import map.
    DMB Tech 1 — Darcy D. Demby, Chief Software Architect,
@@ -11,11 +11,11 @@ import { SkeletonUtils } from 'three/addons/utils/SkeletonUtils.js';
 // Module namespace objects are immutable; the runtime attaches loaders on THREE like the classic build did.
 const THREE = Object.assign({}, THREE_NS, { GLTFLoader, SkeletonUtils });
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.5.1';
 
 export function createRuntime() {
 'use strict';
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const EYE = 0.62;            // eye height above the floor
 const PLAYER_R = 0.22;       // player collision radius (in cells)
 // Remote players: body height to match a real player's eye (EYE / 0.73, the Doom view-to-body ratio),
@@ -4757,8 +4757,9 @@ function play(container, project, opts) {
     if (PF) { const hk = Math.max(0, Math.min(1, G.hurtFx || 0)); PF.comp.flash.value.set((opts.cannon ? 0.1 : 0.22) * hk, 0, 0); G.hurtFx = Math.max(0, hk - dt * 3); PF.end(time); }
   }
   // 1.4.0 post stack: on for Medium / High when the host asks for it (opts.post), never on Low. Grade comes from opts.post.grade.
+  let postShed = false;   // 1.5.1: Auto quality drops the post stack when even the lowest render scale can't hold the frame rate
   function postOn() {
-    if (!opts.post || Q() === QUALITY.low) return null;
+    if (!opts.post || Q() === QUALITY.low || postShed) return null;
     if (!POST) { try { POST = makePost(renderer); POST.setGrade(opts.post.grade); } catch (e) { opts.post = null; return null; } }
     return POST;
   }
@@ -5083,6 +5084,7 @@ function play(container, project, opts) {
       adT += (now - adLast) / 1000; adN++;
       if (adT >= 2) { const f = adN / adT, o = dynScale;
         if (f < 45) dynScale = Math.max(0.5, dynScale - (f < 30 ? 0.2 : 0.1)); else if (f > 57) dynScale = Math.min(1, dynScale + 0.05);
+        if (dynScale <= 0.5 && f < 30 && opts.post && !postShed) postShed = true;   // 1.5.1
         if (o !== dynScale) resize(); adT = adN = 0; }
     } else adT = adN = 0;
     adLast = now;
