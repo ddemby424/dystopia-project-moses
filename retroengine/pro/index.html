@@ -14,7 +14,8 @@
 <link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <!-- Fonts (SIL Open Font License): Chakra Petch for text, Black Ops One for the big stencil title. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Black+Ops+One&display=swap">
+<!-- 2.0: every font is self-hosted (SIL OFL): Big Shoulders Display + IBM Plex Mono in front.css; the 1.6.x faces from ../../fonts. -->
+<style>@font-face{font-family:'Black Ops One';src:url(../../fonts/BlackOpsOne-400.woff2) format('woff2');font-display:swap}@font-face{font-family:'Chakra Petch';src:url(../../fonts/ChakraPetch-600.woff2) format('woff2');font-weight:500 700;font-display:swap}</style>
 <!-- Three.js r128 is DMB Tech 1's peer dependency (same pin as the editor). -->
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js",
@@ -22,8 +23,9 @@
 </script>
 <link rel="stylesheet" href="pro.css?v=1.6.7">
 <link rel="stylesheet" href="lobby.css?v=1.6.7">
+<link rel="stylesheet" href="front.css?v=1.6.7">
 </head>
-<body>
+<body class="pro2">
 <!-- SPLASH: plain HTML + CSS so it shows instantly, before any game code loads. pro.js fills the bar. -->
 <!-- 1.6.3: always-visible Download / Install App chip (works before the game code even loads its menu) -->
 <button id="sp-install" type="button" aria-label="Download / Install App"><i>⬇</i>Install App</button>

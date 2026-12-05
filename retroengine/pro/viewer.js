@@ -3,7 +3,7 @@
 import * as THREE from 'three';                                          // Three.js r128 (same pin as the game)
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';        // loads the .glb model file
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; // drag to spin, pinch to zoom
-import { dressSuit, makeSuitEnv, PRO_CYAN } from './suit.js?v=1.6.7';   // 1.6.7: solid reflective suit colour
+import { dressSuit, makeSuitEnv, PRO_CYAN } from './suit.js?v=2.0.0';   // 1.6.7: solid reflective suit colour
 
 // mountPro(canvas, options) draws Pro inside a <canvas> and returns { ready, dispose }.
 //   options.src        path to the .glb (default: the slim suit next to this file)
@@ -26,6 +26,12 @@ export function mountPro(canvas, options) {
   const key = new THREE.DirectionalLight(0xfff1dc, 1.85); key.position.set(2, 3, 2.5); scene.add(key);
   const rim = new THREE.DirectionalLight(0x7ae0ff, 0.7); rim.position.set(-2.5, 1.2, -2.5); scene.add(rim);
   renderer.toneMappingExposure = 1.05;
+  if (o.mood === 'pro2') {                                             // 2.0 front end: sodium-amber key, blood-red rim, cold floor bounce
+    key.color.setHex(0xffd2a0); key.intensity = 2.1; key.position.set(2.4, 3.2, 2.2);
+    rim.color.setHex(0xff2a1a); rim.intensity = 1.6; rim.position.set(-2.6, 1.6, -2.2);
+    const back = new THREE.DirectionalLight(0xffb040, 0.9); back.position.set(2.2, 0.4, -3); scene.add(back);
+    renderer.toneMappingExposure = 0.98;
+  }
   const pivot = new THREE.Group(); scene.add(pivot);                  // we spin this group, not the camera
   let controls = null;
   if (o.controls) {

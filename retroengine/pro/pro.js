@@ -8,13 +8,21 @@ import { sprayTitle } from './spray.js?v=1.6.7';                 // spray-paints
 import { installJuice } from './juice.js?v=1.6.7';
 import { initInstall, onInstallChange, isInstalled, canPrompt, installSteps, promptInstall, offlineStatus, checkLatest, updateNow, APP_VERSION } from './install.js?v=1.6.7';   // 1.6.1: Play Online / Install App               // 1.6.0: hitmarkers, dash, streaks, orbs, Pro HUD, Web Audio SFX
 import { installMultiplayer } from '../mp/mp-app.js?v=1.6.7';         // 1.6.7: the lobby lives inside Pro, never the editor
+import { installFront, gradeOf } from './front.js?v=1.6.7';          // 2.0: Pro's own front end (title, menus, briefings, results, credits)
 
 initInstall();                                           // 1.6.1: catch beforeinstallprompt early + register sw.js
 const RT = createRuntime();                              // one engine instance for the whole campaign
 const JUICE = installJuice(RT, { levels: () => (CFG ? CFG.levels : []) });   // modern-feel layer (pro/juice.js)
 const $ = id => document.getElementById(id);             // tiny helper: element by id
 const card = $('card'), host = $('game');
-let CFG = null, LEVELS = [], handle = null, viewer = null;
+let CFG = null, LEVELS = [], handle = null, viewer = null, FRONT = null;
+// 2.0: per-chapter accuracy for the results screen (a shot counts once, however many pellets hit).
+const RUN = { shots: 0, hitShots: 0, shotHit: false };
+function trackRun(ev) {
+  if (ev === 'start') { RUN.shots = 0; RUN.hitShots = 0; RUN.shotHit = false; }
+  else if (ev === 'shot') { RUN.shots++; RUN.shotHit = false; }
+  else if (ev === 'hit' && !RUN.shotHit && RUN.shots) { RUN.hitShots++; RUN.shotHit = true; }
+}
 
 /* ---------- saved progress ---------- */
 // 1.6.1 save shape: { version: 2, slug: '<map file without .retro>', done: <true after the ending> }.
@@ -25,7 +33,7 @@ let CFG = null, LEVELS = [], handle = null, viewer = null;
 const SAVE_VERSION = 3;                                                      // 1.6.7: cleared chapters + MP prefs
 function slugOf(i) { const lv = CFG.levels[i]; return lv ? lv.file.replace(/\.retro$/, '') : ''; }
 function indexOfSlug(slug) { return CFG.levels.findIndex(lv => lv.file.replace(/\.retro$/, '') === slug); }
-function emptySave() { return { level: 0, done: false, cleared: [], farthest: 0, mp: { players: 4, mode: 'coop', slug: '' } }; }
+function emptySave() { return { level: 0, done: false, cleared: [], farthest: 0, grades: {}, mp: { players: 4, mode: 'coop', slug: '' } }; }
 function loadSave() {
   const fresh = emptySave();
   try {
@@ -37,7 +45,8 @@ function loadSave() {
     const cleared = Array.isArray(s.cleared) ? s.cleared.filter(x => indexOfSlug(x) >= 0) : [];
     const farthest = Math.max(level, Number(s.farthest) || 0, ...cleared.map(indexOfSlug));
     const mp = s.mp && typeof s.mp === 'object' ? { players: Math.min(4, Math.max(1, s.mp.players || 4)), mode: s.mp.mode === 'pvp' ? 'pvp' : 'coop', slug: s.mp.slug || '' } : fresh.mp;
-    return { level, done: !!s.done, cleared, farthest, mp };
+    const grades = s.grades && typeof s.grades === 'object' ? s.grades : {};   // 2.0: best grade per chapter slug
+    return { level, done: !!s.done, cleared, farthest, grades, mp };
   } catch (e) { return fresh; }
 }
 function writeSave(s) {
@@ -47,8 +56,9 @@ function writeSave(s) {
   if (s && s.cleared) cur.cleared = s.cleared;
   if (s && s.farthest != null) cur.farthest = Math.max(cur.farthest, s.farthest);
   if (s && s.mp) cur.mp = Object.assign({}, cur.mp, s.mp);
+  if (s && s.grades) cur.grades = Object.assign({}, cur.grades, s.grades);
   cur.farthest = Math.max(cur.farthest || 0, cur.level || 0);
-  try { localStorage.setItem(CFG.saveKey, JSON.stringify({ version: SAVE_VERSION, slug: slugOf(cur.level), done: !!cur.done, cleared: cur.cleared || [], farthest: cur.farthest || 0, mp: cur.mp })); } catch (e) {}
+  try { localStorage.setItem(CFG.saveKey, JSON.stringify({ version: SAVE_VERSION, slug: slugOf(cur.level), done: !!cur.done, cleared: cur.cleared || [], farthest: cur.farthest || 0, grades: cur.grades || {}, mp: cur.mp })); } catch (e) {}
 }
 function markCleared(index) {
   const s = loadSave();
@@ -99,7 +109,7 @@ function exitGate(G) {
 
 /* ---------- starting and leaving the game ---------- */
 function startAt(index) {
-  hideCard();
+  hideCard(); if (FRONT) FRONT.hide();
   if (handle) { JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
   const vm = CFG.viewModel;                                   // Pro's own arm cannon as the first-person Pulse Cannon
   const project = { name: CFG.name, levels: LEVELS, models: vm ? { [vm.slot]: Object.assign({}, vm, { src: new URL(vm.src, import.meta.url).href }) } : {} };  // src made absolute; len/flip/off size and aim it
@@ -121,7 +131,7 @@ function startAt(index) {
     pauseExtras: [{ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App' }],
     onMenu: id => { if (id === 'install') installClick(); },
     onQuit: () => { if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); },
-    onEvent: (ev, arg) => { JUICE.onEvent(ev, arg); if (ev === 'won') levelDone(arg); }  // 'won' fires when you step on an open exit pad
+    onEvent: (ev, arg) => { trackRun(ev); JUICE.onEvent(ev, arg); if (ev === 'won') levelDone(arg); }  // 'won' fires when you step on an open exit pad
   });
   JUICE.attach(handle, host.querySelector('.dfg-root') || host);   // Pro HUD + feel layer for this run
   writeSave({ level: index, done: false });                   // remember the chapter you are on
@@ -134,37 +144,37 @@ function chapterStats() {                                    // 1.6.3: points / 
   return out;
 }
 function levelDone(i) {
-  const next = i + 1;
-  if (next >= LEVELS.length) { writeSave({ level: i, done: true }); return endingCard(); }
+  const next = i + 1, G = handle && handle.game;
+  const r = { index: i, name: CFG.levels[i].name, after: CFG.levels[i].after, time: G ? G.time : 0, kills: G ? G.kills || 0 : 0, total: G ? G.totalEnemies || 0 : 0,
+    shots: RUN.shots, hitShots: RUN.hitShots, score: G ? G.points || 0 : 0, hp: G ? G.hp : 0 };
+  const g = gradeOf(r), slug = slugOf(i), sv = loadSave(), prev = (sv.grades || {})[slug];
+  const RANK = { S: 5, A: 4, B: 3, C: 2, D: 1 };
+  const best = prev && RANK[prev] >= RANK[g.letter] ? prev : g.letter;
+  markCleared(i); writeSave({ grades: { [slug]: best } });
+  if (next >= LEVELS.length) {                                  // the Minotaur is dead: results, then the broadcast and the credits
+    writeSave({ level: i, done: true });
+    return FRONT.results(Object.assign(r, { best, onNext: () => endingCard(), onTitle: quitToTitle }));
+  }
   writeSave({ level: next, done: false });                    // a reload now resumes at the next chapter
-  const lv = CFG.levels[i], nx = CFG.levels[next];
-  showCard({ kind: 'between', kicker: 'CHAPTER ' + (i + 1) + ' CLEARED', title: nx.name.toUpperCase(), lines: [lv.after, nx.brief], stats: chapterStats(),
-    buttons: [{ id: 'continue', label: 'Continue', pri: true, go: () => {
-      hideCard();
-      const b = host.querySelector('[data-a="next"]');         // the engine's own "Next level" button keeps your guns and ammo
-      if (b) b.click(); else startAt(next);                    // fallback: open the next map fresh
-    } }, { id: 'menu', label: 'Quit to Title', go: () => { if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); } }] });
+  const nx = CFG.levels[next];
+  FRONT.results(Object.assign(r, { best, nextName: nx.name, nextBrief: nx.brief, onTitle: quitToTitle, onNext: () => {
+    const b = host.querySelector('[data-a="next"]');         // the engine's own "Next level" button keeps your guns and ammo
+    if (b) b.click(); else startAt(next);                    // fallback: open the next map fresh
+  } }));
 }
+function quitToTitle() { if (handle) { JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; } titleCard(); }
 function endingCard() {
-  const e = CFG.ending;
-  showCard({ kind: 'ending', kicker: e.kicker, title: e.title, lines: e.lines, stats: chapterStats(), hero: true, broadcast: true,
-    buttons: [{ id: 'again', label: 'Play again', pri: true, go: () => { writeSave({ level: 0, done: false }); startAt(0); } },
-              { id: 'menu', label: 'Quit to Title', go: () => { if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); } }] });
+  hideCard();
+  if (handle) { JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
+  const s = loadSave(), g = s.grades || {};
+  const letters = Object.values(g), rank = { S: 5, A: 4, B: 3, C: 2, D: 1 };
+  const avg = letters.length ? letters.reduce((a, l) => a + (rank[l] || 1), 0) / letters.length : 0;
+  const overall = avg >= 4.5 ? 'S' : avg >= 3.5 ? 'A' : avg >= 2.5 ? 'B' : avg >= 1.5 ? 'C' : letters.length ? 'D' : '—';
+  FRONT.ending(CFG.ending, [['Chapters', (s.cleared || []).length + ' / ' + CFG.levels.length], ['Campaign grade', overall], ['Difficulty', (RT.S.difficulty || 'normal').toUpperCase()]], titleCard);
 }
 function titleCard() {
-  closeLobbyUi();
-  const s = loadSave(), at = clampLevel(s.level), i = CFG.intro, btns = [];
-  const resume = (at > 0 || (s.cleared && s.cleared.length)) && !s.done;
-  if (resume) btns.push({ id: 'resume', label: 'Continue · ' + CFG.levels[at].name.replace(/^\d+ · /, ''), pri: true, go: () => briefCard(at) });
-  else btns.push({ id: 'new', label: 'New Game · Chapter 1', pri: true, go: () => { writeSave({ level: 0, done: false }); briefCard(0); } });
-  btns.push({ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App', go: installClick });
-  btns.push({ id: 'multiplayer', label: 'Multiplayer', go: openMultiplayer });
-  if (resume) btns.push({ id: 'new', label: 'Start Chapter 1', go: () => { writeSave({ level: 0, done: false }); briefCard(0); } });
-  if (s.done) btns.push({ id: 'ending', label: 'Watch the broadcast', go: endingCard });
-  btns.push({ id: 'preview', label: 'Inspect the suit', go: () => { location.href = 'preview.html'; } });
-  showCard({ kind: 'title', kicker: i.kicker, title: i.title, lines: i.lines, hero: true, buttons: btns });
-  chapterSelect(resume ? at : 0);
-  addSkipField();
+  closeLobbyUi(); hideCard();
+  FRONT.main();
   if (location.hash === '#multiplayer' && !window.PRO_MP_OPENED) {
     window.PRO_MP_OPENED = true;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -280,20 +290,6 @@ async function trySkip(raw, msgEl) {
   briefCard(index);
   return true;
 }
-function addSkipField() {
-  const btns = $('cbtns'); if (!btns || btns.querySelector('.pro-code')) return;
-  const row = document.createElement('div'); row.className = 'pro-code';
-  const lab = document.createElement('label'); lab.htmlFor = 'pro-code'; lab.textContent = 'Code';
-  const inp = document.createElement('input'); inp.id = 'pro-code'; inp.type = 'text'; inp.maxLength = 16; inp.placeholder = 'Chapter code'; inp.autocomplete = 'off'; inp.spellcheck = false;
-  const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Go';
-  const msg = document.createElement('div'); msg.className = 'pro-code-msg';
-  const run = () => trySkip(inp.value, msg);
-  go.addEventListener('click', run);
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
-  row.appendChild(lab); row.appendChild(inp); row.appendChild(go); row.appendChild(msg);
-  btns.appendChild(row);
-}
-
 // 1.6.7: Multiplayer stays on this page (DMB Tech 1 + the /ws relay). Never open the editor.
 let MP = null, lobbyOpen = false;
 function closeLobbyUi() {
@@ -350,7 +346,7 @@ function ensureMp() {
   return MP;
 }
 function startAtMp(index, extra) {
-  hideCard();
+  hideCard(); if (FRONT) FRONT.hide();
   if (handle) { JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
   const vm = CFG.viewModel;
   const project = { name: CFG.name, levels: LEVELS, models: vm ? { [vm.slot]: Object.assign({}, vm, { src: new URL(vm.src, import.meta.url).href }) } : {} };
@@ -373,7 +369,7 @@ function startAtMp(index, extra) {
   return handle;
 }
 function openMultiplayer() {
-  hideCard();
+  hideCard(); if (FRONT) FRONT.hide();
   const box = $('mp-lobby-host'); if (!box) return;
   box.classList.add('on'); lobbyOpen = true;
   const api = ensureMp();
@@ -381,32 +377,8 @@ function openMultiplayer() {
 }
 
 // Title card is on screen and install state changed (prompt became available / app got installed): redraw it.
-onInstallChange(() => { if (card.dataset.kind === 'title') titleCard(); });
-// 1.6.1 / 1.6.7: Chapter Select for all ten chapters. Cleared chapters get a tick.
-function chapterSelect(def) {
-  const row = document.createElement('div'); row.className = 'chsel';
-  const lab = document.createElement('label'); lab.htmlFor = 'chsel'; lab.textContent = 'Chapter select';
-  const wrap = document.createElement('span'); wrap.className = 'chsel-box';
-  const sel = document.createElement('select'); sel.id = 'chsel'; sel.setAttribute('aria-label', 'Chapter select');
-  const s = loadSave();
-  CFG.levels.forEach((lv, k) => {
-    const o = document.createElement('option'); o.value = k;
-    const cleared = (s.cleared || []).indexOf(slugOf(k)) >= 0;
-    o.textContent = 'Chapter ' + (k + 1) + ' · ' + lv.name.replace(/^\d+ · /, '') + (cleared ? ' ✓' : '');
-    sel.appendChild(o);
-  });
-  sel.value = String(def);
-  const play = document.createElement('button'); play.dataset.btn = 'chapter'; play.textContent = 'Play chapter';
-  play.addEventListener('click', () => briefCard(+sel.value));
-  wrap.appendChild(sel); row.appendChild(lab); row.appendChild(wrap); row.appendChild(play);
-  $('cbtns').appendChild(row);
-}
-
-function briefCard(index) {                                  // short mission text right before a chapter loads
-  const lv = CFG.levels[index];
-  showCard({ kind: 'brief', kicker: 'CHAPTER ' + (index + 1) + ' OF ' + LEVELS.length, title: lv.name.toUpperCase(), lines: [lv.brief],
-    buttons: [{ id: 'go', label: 'Deploy', pri: true, go: () => startAt(index) }, { id: 'menu', label: 'Back', go: titleCard }] });
-}
+onInstallChange(() => { if (FRONT && FRONT.screen === 'main') FRONT.main(); });
+function briefCard(index) { hideCard(); FRONT.brief(index); }        // 2.0: the briefing is part of Pro's front end
 
 /* ---------- 1.6.0: Pro's own enemies (only this page's DMB Tech 1 runtime knows them) ---------- */
 function registerProEnemies() {
@@ -488,6 +460,10 @@ async function boot() {
     CFG = await (await fetch('campaign.json', { cache: 'no-cache' })).json();
     dropOldSaves();                                           // 1.6.1: forget the pre-1.6.1 save (wrong chapter index)
     registerProEnemies();                                     // 1.6.0: troopers + Dystopia drones, Pro's runtime only
+    FRONT = installFront({ RT, version: CFG.version, cfg: () => CFG, save: () => loadSave(), write: s => writeSave(s), slugOf, isInstalled,
+      onSetting: (k, v) => { if (k === 'touchLayout') document.body.classList.toggle('lefty', v === 'lefty'); },
+      act: { deploy: i => startAt(i), openMP: openMultiplayer, install: installClick, trySkip, preview: () => { location.href = 'preview.html'; }, ending: endingCard } });
+    document.body.classList.toggle('lefty', RT.S.touchLayout === 'lefty');
     await applyAssetHooks();                                  // 1.6.0: drop-in Meshy models (minotaur, community prop)
     total = 1 + CFG.levels.length + 2;                        // campaign.json + each map + suit + cannon
     tick('campaign');
@@ -519,5 +495,6 @@ async function boot() {
 }
 // Test hook for the automated checks (the game never reads it).
 window.PRO_SPLASH = { spray, viewer: splashViewer };          // test hook: spray progress + charge level
-window.PRO_CAMPAIGN = { installClick, installSheet, closeSheet, openMultiplayer, canPrompt, juice: JUICE, get handle() { return handle; }, get cfg() { return CFG; }, get levels() { return LEVELS; }, loadSave: () => loadSave(), startAt, startAtMp, titleCard, exitGate, trySkip, get mp() { return MP; } };
+window.PRO_UI = { get front() { return FRONT; }, main: () => FRONT.main(), chapters: () => FRONT.chapters(), options: () => FRONT.options(), brief: i => FRONT.brief(i), codes: () => FRONT.codes(), ending: () => endingCard(), credits: () => FRONT.credits(), run: RUN };
+window.PRO_CAMPAIGN = { installClick, levelDone, endingCard, installSheet, closeSheet, openMultiplayer, canPrompt, juice: JUICE, get handle() { return handle; }, get cfg() { return CFG; }, get levels() { return LEVELS; }, loadSave: () => loadSave(), startAt, startAtMp, titleCard, exitGate, trySkip, get mp() { return MP; } };
 boot();
