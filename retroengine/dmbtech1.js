@@ -1,5 +1,5 @@
 /* =====================================================================
-   DMB Tech 1 v1.3.7 — standalone first-person engine for the browser.
+   DMB Tech 1 v1.4.0 — standalone first-person engine for the browser.
    ES module. Peer dependency: Three.js r128 (do not bundle).
    See README.md for the public API, .retro format, and import map.
    DMB Tech 1 — Darcy D. Demby, Chief Software Architect,
@@ -11,11 +11,11 @@ import { SkeletonUtils } from 'three/addons/utils/SkeletonUtils.js';
 // Module namespace objects are immutable; the runtime attaches loaders on THREE like the classic build did.
 const THREE = Object.assign({}, THREE_NS, { GLTFLoader, SkeletonUtils });
 
-export const VERSION = '1.3.7';
+export const VERSION = '1.4.0';
 
 export function createRuntime() {
 'use strict';
-const VERSION = '1.3.7';
+const VERSION = '1.4.0';
 const EYE = 0.62;            // eye height above the floor
 const PLAYER_R = 0.22;       // player collision radius (in cells)
 // Remote players: body height to match a real player's eye (EYE / 0.73, the Doom view-to-body ratio),

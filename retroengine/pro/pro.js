@@ -1,14 +1,14 @@
 // PRO — a standalone game built with DMB Tech 1 and RetroEngine (ten chapters, Lab -> Offices -> Marble Shrine -> broadcast).
-// 1.6.1: every local import carries ?v=1.6.7 so phones never mix a cached old module with new ones.
+// 1.6.1: every local import carries ?v=2.0.0 so phones never mix a cached old module with new ones.
 // This page only *hosts* DMB Tech 1: it loads the ten chapter maps, adds story cards between them,
 // seals each exit until that level's goal is met, and saves how far you got in localStorage.
-import { createRuntime } from '../dmbtech1.js?v=1.6.7';          // the DMB Tech 1 engine (same file the editor uses)
-import { mountPro } from './viewer.js?v=1.6.7';                  // Pro's turntable for the intro and ending cards
-import { sprayTitle } from './spray.js?v=1.6.7';                 // spray-paints the PRO title on the splash
-import { installJuice } from './juice.js?v=1.6.7';
-import { initInstall, onInstallChange, isInstalled, canPrompt, installSteps, promptInstall, offlineStatus, checkLatest, updateNow, APP_VERSION } from './install.js?v=1.6.7';   // 1.6.1: Play Online / Install App               // 1.6.0: hitmarkers, dash, streaks, orbs, Pro HUD, Web Audio SFX
-import { installMultiplayer } from '../mp/mp-app.js?v=1.6.7';         // 1.6.7: the lobby lives inside Pro, never the editor
-import { installFront, gradeOf } from './front.js?v=1.6.7';          // 2.0: Pro's own front end (title, menus, briefings, results, credits)
+import { createRuntime } from '../dmbtech1.js?v=2.0.0';          // the DMB Tech 1 engine (same file the editor uses)
+import { mountPro } from './viewer.js?v=2.0.0';                  // Pro's turntable for the intro and ending cards
+import { sprayTitle } from './spray.js?v=2.0.0';                 // spray-paints the PRO title on the splash
+import { installJuice } from './juice.js?v=2.0.0';
+import { initInstall, onInstallChange, isInstalled, canPrompt, installSteps, promptInstall, offlineStatus, checkLatest, updateNow, APP_VERSION } from './install.js?v=2.0.0';   // 1.6.1: Play Online / Install App               // 1.6.0: hitmarkers, dash, streaks, orbs, Pro HUD, Web Audio SFX
+import { installMultiplayer } from '../mp/mp-app.js?v=2.0.0';         // 1.6.7: the lobby lives inside Pro, never the editor
+import { installFront, gradeOf } from './front.js?v=2.0.0';          // 2.0: Pro's own front end (title, menus, briefings, results, credits)
 
 initInstall();                                           // 1.6.1: catch beforeinstallprompt early + register sw.js
 const RT = createRuntime();                              // one engine instance for the whole campaign

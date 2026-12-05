@@ -1,4 +1,4 @@
-/* sw.js — Pro's service worker (1.6.7).
+/* sw.js — Pro's service worker (2.0.0).
    1. Makes Pro installable as an app (Chrome / Edge / Samsung Internet need a service worker for that).
    2. 1.6.3: an offline copy. Every file Pro loads is kept as it arrives (network first, so a phone never gets stuck on
       an old version: the network answer always wins and refreshes the copy). With no connection, the saved copy is used.
@@ -7,7 +7,7 @@
    The page asks { type: 'status' } and gets back how many files are saved, for the "Offline ready" badge.
    3. 1.6.4: updates. version.json is never cached (the install sheet fetches it fresh to compare versions), and
       { type: 'skipWaiting' } lets a waiting new worker take over at once when you tap Update now. */
-const VER = '1.6.7';
+const VER = '2.0.0';
 const SHELL = 'pro-shell-' + VER;                                   // the page itself (offline fallback for navigations)
 const FILES = 'pro-files-' + VER;                                   // everything else Pro fetched
 const KEEP_HOSTS = [self.location.host, 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];   // three.js + fonts too
@@ -15,7 +15,8 @@ const KEEP_HOSTS = [self.location.host, 'cdn.jsdelivr.net', 'fonts.googleapis.co
 // The game's code is saved at install time (each file on its own, so one miss never blocks the rest);
 // the chapter maps right after; models and textures are saved as the game first loads them.
 const V = '?v=' + VER, CDN = 'https://cdn.jsdelivr.net/npm/three@0.128.0/';
-const CORE = ['pro.js' + V, 'pro.css' + V, 'lobby.css' + V, 'juice.js' + V, 'install.js' + V, 'viewer.js' + V, 'spray.js' + V, 'suit.js' + V, '../dmbtech1.js' + V,
+const CORE = ['pro.js' + V, 'pro.css' + V, 'lobby.css' + V, 'juice.js' + V, 'install.js' + V, 'viewer.js' + V, 'spray.js' + V, 'suit.js' + V, 'front.js' + V, 'front.css' + V, '../dmbtech1.js' + V,
+  'assets/fonts/BigShouldersDisplay-var.woff2', 'assets/fonts/IBMPlexMono-400.woff2', 'assets/fonts/IBMPlexMono-600.woff2', '../../fonts/BlackOpsOne-400.woff2', '../../fonts/ChakraPetch-600.woff2',
   'campaign.json', 'manifest.webmanifest', 'assets/icon-192.png', 'assets/pro_splash.webp',
   CDN + 'build/three.module.js', CDN + 'examples/jsm/loaders/GLTFLoader.js', CDN + 'examples/jsm/utils/SkeletonUtils.js', CDN + 'examples/jsm/controls/OrbitControls.js'];
 self.addEventListener('install', e => {

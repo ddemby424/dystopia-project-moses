@@ -1,5 +1,19 @@
 # Changelog
 
+## Pro 2.0.0 (2026-12-05): Pandemonium Inc. art direction, a fair Minotaur, post-processing, results and credits
+
+Darcy D. Demby, Chief Software Architect, DembySoftwareSystems.
+
+Pro **2.0.0** is a standalone game built with DMB Tech 1 **1.4.0** and RetroEngine. The editor is unchanged apart from loading the new engine file (every DMB Tech 1 1.4.0 feature is opt-in).
+
+- **Art direction.** One look everywhere: Pandemonium Inc. corporate horror. Near-black, bone white, hazard amber and one blood-red accent; self-hosted SIL OFL fonts (Big Shoulders Display + IBM Plex Mono; no Google Fonts requests). A new front end (`pro/front.js`, `pro/front.css`): poster-style title with the live 3D suit standing in a lit set (sodium light shaft, red emergency strobe, wet floor, hazard band), film grain, scanlines and a tasteful chromatic edge on the logo; numbered menu rows with crisp hover/press animations and synthesised relay-click sounds; one line-icon set.
+- **New screens.** Chapter select (ten tiles: cleared ticks, best grade, locked floors open as you reach them or with a code), briefings (objective line, Ch 1 field manual, Easy / Normal / Hard), Options (difficulty, aim assist, master / music / effects volume, look sensitivity, invert look, head bob & shake, touch button size, left-handed touch layout, Auto / Low / High quality, FPS counter), the Access terminal for chapter codes (YARDRUN … MARBLEOX unchanged), a results screen after every chapter (time, kills, accuracy, score, grade S–D with a stamped grade, best grade saved), the broadcast ending and a credits roll. The pause, settings, death and victory menus, the HUD, the touch controls, the install sheet and the multiplayer lobby use the same palette and type.
+- **Boss balance.** The Minotaur: 3000 HP (was 3600) and no per-chapter damage ramp (new `toughness.bossDmg`). On Normal a fireball hits 14, a cleave 24, the bull charge 22, a slam ring 10 (1.6.7: 33 / 55 / 43 / 24). Longer wind-ups (0.85 / 0.8 / 1.1 s) with a glowing chest and a rising warning sound. Three phases (fireballs + cleave → adds charge and slam rings below 66% → three-fireball fan and faster cadence below 33%); each phase change knocks him reeling for 2 s and drops a medkit near you. Every 12% of his HP he reels for 1.3 s (at most every 5 s) with his core exposed: 1.5× damage, "CORE EXPOSED" callout. The Wardens (Ch 1 and Ch 9): 600 HP, 14 damage per rocket, 2.2 s cadence.
+- **Modern feel (DMB Tech 1 1.4.0).** Opt-in post stack: bloom on emissives, muzzle flashes and energy shots, ACES (unchanged), per-chapter colour grade, vignette, light film grain, a touch of edge chromatic aberration and a red hurt pulse; off on Low quality. Wall-base ambient occlusion with a grime band, hit-stop on kills and boss staggers, per-chapter fog tint. Every chapter has its own mood (Lab cold, Yard sodium, Drains sick green, Factory furnace, Roof night blue, Catacombs candle, Lobby flat daylight, Bullpen fluorescent, Executive warm wood, Shrine bleached marble with blood shadows).
+- **Fixes.** A chapter's own lighting (and now its grade) also applies when you continue into it with "Next level" (chapters 7–10 used to keep the previous chapter's lighting). The shrine no longer washes out to white.
+- **Hooks.** A disabled "Support the developer" slot in the credits (`campaign.json` → `support`), and `MONETIZATION.md` with options for a solo developer. Nothing is set up.
+- **Cache-busting:** every local import carries `?v=2.0.0`, the service worker uses `pro-files-2.0.0` and pre-caches the new front end and fonts, `pro/version.json` reports 2.0.0 / DMB Tech 1 1.4.0.
+
 ## 1.6.7 (2026-11-29): standalone Pro, a metallic suit, steel drones, lightning soldiers, in-game multiplayer
 
 Darcy D. Demby, Chief Software Architect, DembySoftwareSystems.

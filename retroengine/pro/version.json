@@ -1,7 +1,7 @@
 {
   "_about": "Pro's live version check: the Download / Install App sheet fetches this file fresh (version.json?t=…, never cached) and compares it with the running build. Bump it with every release.",
-  "version": "1.6.7",
-  "engine": "1.3.7",
-  "date": "2026-11-29",
-  "notes": "Standalone Pro, built with DMB Tech 1 and RetroEngine: metallic suit (rest pose), steel drones, lightning soldiers, in-game multiplayer with dash, chat, teammate arrows, room codes and chapter skip codes."
+  "version": "2.0.0",
+  "engine": "1.4.0",
+  "date": "2026-12-05",
+  "notes": "Pro 2.0, built with DMB Tech 1 and RetroEngine: Pandemonium Inc. art direction (new title, menus, chapter select, briefings, options, results grades, ending and credits roll), a fair three-phase Minotaur, post-processing (bloom, colour grade, grain) and per-chapter moods."
 }
