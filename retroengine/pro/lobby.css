@@ -300,3 +300,6 @@
 .mpl-code-h { flex: 1 1 100%; font-size: 12px; opacity: .7; }
 .mp-lobby.mpl-no-rooms .mpl-body { grid-template-columns: 1fr; }
 .mp-lobby.mpl-no-rooms .mpl-roomspane { display: none; }
+/* 2.0 r3: no public room list in Pro (join by room code; teammate arrows find each other in game). The tab bar ignored its hidden attribute on narrow screens. */
+.mp-lobby.mpl-no-rooms .mpl-tabs { display: none !important; }
+.mp-lobby.mpl-no-rooms .mpl-play { display: block !important; }
