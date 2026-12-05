@@ -20,6 +20,13 @@ Pro 2.0 (built with DMB Tech 1 and RetroEngine) is a free web game today. This n
 | Meshy AI models (suit, Minotaur) | Commercial use depends on the Meshy plan they were generated under. Confirm in your Meshy account; free-plan output may carry an attribution licence. |
 | Mixamo animation clips | Adobe allows royalty-free use in games; keep them inside the game files. |
 
+### Licence findings (checked 2026-12-05 against Meshy's help centre / docs and Adobe's Mixamo FAQ; nothing was changed)
+- **Meshy, your own models (suit, cannon, trooper, Minotaur).** Paid plans: you own the output privately and may sell it, no credit needed, as long as it was not published to the Meshy Community and the reference image is not someone else's copyright. Free plan: CC BY 4.0, commercial use is allowed **but Meshy must be credited** ("Model created with Meshy – CC BY 4.0 License") on the store page / in the game. The licence follows the plan you were on **when you generated** each model, so check the generation date of each one in your Meshy account. If any were made on the free plan, add that credit line to CREDITS.md, the in-game credits and the store listing. CREDITS.md currently calls them "Darcy's own asset" with no Meshy credit.
+- **Meshy community model (Andfx, "Ballisticus", sentinel and Warden).** CREDITS.md labels it CC0. That is the uploader's label on the post; re-open the post and screenshot its licence line before selling, and keep the link. If it ever shows anything other than CC0, replace it or credit it as required.
+- **Mixamo (animation clips on the suit, sentinel, trooper, guard, Minotaur; skeleton).** Adobe's FAQ: free, royalty-free, commercial use in games is allowed, no credit needed. You may not redistribute the raw character or animation files as a product or asset pack, and you may not use them to train machine-learning models. A web game has to ship its GLBs, which is normal for a game, but do not offer the GLBs for download and do not sell or give out the Pro asset folder on its own. Adobe can change the terms, so keep the FAQ page saved.
+- **Dave404 drone (CC BY 3.0).** Needs credit wherever you sell: the in-game credits already carry it, copy it to every store page.
+- **Not a licence issue but worth knowing:** the Meshy and Mixamo terms let you sell the *game*; neither lets you sell the *models alone*.
+
 ## Options, cheapest first
 | Option | What you get | What Pro needs |
 |---|---|---|
