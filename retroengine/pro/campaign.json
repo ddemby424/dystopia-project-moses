@@ -16,7 +16,7 @@
   "safeSpawn": {
     "grace": 4
   },
-  "_toughness": "1.6.4: Pro is harder than the editor's Normal. On top of the player's difficulty setting: enemies have 30% more HP, hit 25% harder, fire 20% more often, react 35% faster, run 10% faster, flank more, and their shots fly 15% faster. Every chapter adds a little more (chapter 7: about 1.5x HP, 1.43x damage). bossHp 1 = the Minotaur keeps exactly his own HP (his 4x is in enemyMods). The get-ready window at each chapter start is unchanged.",
+  "_toughness": "1.6.4: Pro is harder than the editor's Normal. On top of the player's difficulty setting: enemies have 30% more HP, hit 25% harder, fire 20% more often, react 35% faster, run 10% faster, flank more, and their shots fly 15% faster. Every chapter adds a little more (chapter 7: about 1.5x HP, 1.43x damage). bossHp 1 = the Minotaur keeps exactly his own HP (his 4x is in enemyMods). The get-ready window at each chapter start is unchanged. 2.0: bossDmg 1 = the Minotaur's damage is not ramped per chapter (his own numbers are already tuned for the finale).",
   "toughness": {
     "hp": 1.3,
     "dmg": 1.25,
@@ -30,7 +30,8 @@
       "hp": 0.035,
       "dmg": 0.03,
       "cd": -0.02
-    }
+    },
+    "bossDmg": 1
   },
   "_lighting": "1.6.4: brighter, easier-to-read rooms in every chapter (multipliers on each map's own lighting, so every chapter keeps its mood): ambient sky light x1.9, floor / wall bounce +0.18, moonlight x1.4, the light around you x2 reaching 1.8x as far, room fixtures x1.35 reaching 1.35x as far, exposure x1.15, glowing panels / strips x1.4, fog 30% thinner with its colour lifted a touch (corridors no longer fade to black).",
   "lighting": {
@@ -4675,11 +4676,11 @@
     },
     "warden": {
       "name": "The Warden",
-      "hp": 650,
+      "hp": 600,
       "speed": 1.0,
       "range": 14,
-      "dmg": 22,
-      "cd": 1.9,
+      "dmg": 14,
+      "cd": 2.2,
       "shots": 2,
       "h": 1.2,
       "r": 0.4,
@@ -4701,7 +4702,8 @@
         "lean": 0.14,
         "kick": 0.32,
         "glow": 1.4
-      }
+      },
+      "_why": "2.0: Ch1 and Ch9 boss. 1.6.7 hit 27-33 per rocket, two rockets per volley (55-66 on Normal = two volleys and you are dead with no regen). Now 14 base: about 17 per rocket in Chapter 1 and 21 in Chapter 9 on Normal, a slightly slower cadence (2.2 s) and 600 HP."
     },
     "minotaur": {
       "_why": "1.6.5: rigged on the Mixamo skeleton (idle / run / swipe / roar / die) and 2.8 units tall, clearly over the 1.95-unit marble statues. He wakes when you come within wakeR (14 units, about 25 m) of his throne, step onto his dais (daisR), hurt him, or clear the hall. crisp: no fog haze on him, and a warm ember rim instead of the cool one, so his dark armour reads against the white marble.",
@@ -4762,35 +4764,45 @@
   "enemyMods": {
     "_about": "1.6.2 powers for the stock enemies in Pro's maps (Pro's runtime only; the editor's enemies are unchanged).",
     "minotaur": {
-      "_why": "1.6.4: the final boss, 4x stronger: 4x HP (900 -> 3600), harder fireballs and cleaves, faster, a roaring bull charge, a floor-shaking slam ring on every cleave, he reels (staggers) after every 7% of his HP, and below half HP he throws three fireballs at once.",
-      "hp": 3600,
-      "dmg": 22,
-      "melee": 36,
-      "cd": 1.3,
-      "speed": 1.6,
-      "palmSpeed": 9,
-      "warpCd": 5.5,
-      "windup": 0.7,
-      "meleeWindup": 0.62,
+      "_why": "2.0: retuned so a first-time player on Normal wins in 2-4 attempts. 3000 HP (was 3600). Damage is no longer multiplied by Pro's per-chapter ramp (toughness.bossDmg 1), so on Normal a fireball hits 14, a cleave 24, the bull charge 22, a slam ring 10 (1.6.7 on Normal: 33 / 55 / 43 / 24). Longer telegraphs (fireball 0.85 s, cleave 0.8 s, charge roar 1.1 s) with a glowing chest core and a rising warning sound. Three phases: 1 = fireballs + cleave; 2 (below 66%) adds the bull charge and slam rings; 3 (below 33%) adds the three-fireball fan and a faster cadence. Every phase change knocks him reeling for 2 s and drops a medkit near you. He reels for 1.3 s after every 12% of his HP (at most once every 5 s); while reeling his core is exposed and takes 1.5x damage.",
+      "hp": 3000,
+      "dmg": 14,
+      "melee": 24,
+      "cd": 1.5,
+      "speed": 1.35,
+      "palmSpeed": 8.5,
+      "warpCd": 7.5,
+      "windup": 0.85,
+      "meleeWindup": 0.8,
       "charge": {
-        "windup": 0.8,
-        "dur": 1.1,
-        "speed": 3.2,
-        "dmg": 28,
+        "windup": 1.1,
+        "dur": 1.0,
+        "speed": 3.0,
+        "dmg": 22,
         "every": [
-          6,
-          9
+          8,
+          12
         ],
         "range": 12,
-        "turn": 0.9
+        "turn": 0.7
       },
       "slam": {
-        "radius": 4.4,
-        "speed": 4.2,
-        "dmg": 16
+        "radius": 4.0,
+        "speed": 3.6,
+        "dmg": 10
       },
-      "stagger": 0.07,
-      "enrage": 0.5
+      "stagger": 0.12,
+      "enrage": 0.33,
+      "staggerT": 1.3,
+      "staggerCool": 5,
+      "exposedMul": 1.5,
+      "phases": [
+        0.66,
+        0.33
+      ],
+      "phaseStagger": 2.0,
+      "phaseDrop": "medkit",
+      "phaseDropN": 1
     },
     "grunt": {
       "proj": "zap"

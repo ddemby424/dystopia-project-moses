@@ -2250,10 +2250,18 @@ function play(container, project, opts) {
     const key = S.difficulty + '|' + curLevel; if (_dc[key]) return _dc[key];
     const P = T.perChapter || {}, k = curLevel, f = n => (T[n] == null ? 1 : T[n]) + (P[n] || 0) * k;
     const d = { hp: b.hp * f('hp'), dmg: b.dmg * f('dmg'), cd: b.cd * Math.max(0.35, f('cd')), speed: b.speed * f('speed'), react: b.react * Math.max(0.2, f('react')),
-      flank: Math.min(0.95, b.flank + (T.flank || 0) + (P.flank || 0) * k), bossHp: b.hp * (T.bossHp == null ? f('hp') : T.bossHp) };
+      flank: Math.min(0.95, b.flank + (T.flank || 0) + (P.flank || 0) * k), bossHp: b.hp * (T.bossHp == null ? f('hp') : T.bossHp),
+      bossDmg: b.dmg * (T.bossDmg == null ? f('dmg') : T.bossDmg) };   // 1.4.0: a boss can skip the per-chapter damage ramp
     return (_dc[key] = d);
   };
-  const hpMul = def => (def && def.boss ? (diff().bossHp || diff().hp) : diff().hp);   // a boss can keep its own HP (Pro: the Minotaur's 4x is in his stats)
+  const hpMul = def => (def && def.boss ? (diff().bossHp || diff().hp) : diff().hp);
+  // 1.4.0 boss rules (all opt-in through the enemy def, so stock bosses are unchanged):
+  //   phases [0.66, 0.33] = three phases by HP; phase 2 unlocks the charge + slam rings, phase 3 the fireball fan and a faster cadence;
+  //   each phase change forces a long 'exposed' stagger (phaseStagger s) and can drop pickups (phaseDrop, phaseDropN);
+  //   staggerT / staggerCool = how long a reel lasts and the minimum gap between reels; exposedMul = damage taken while reeling.
+  const bdm = e => (e && e.def && e.def.boss ? (diff().bossDmg || diff().dmg) : diff().dmg);
+  const bossPh = e => { const P = e.def.phases; if (!P) return 0; const f = e.hp / (e.maxHp || e.def.hp); return f > P[0] ? 1 : f > P[1] ? 2 : 3; };
+  const phOk = (e, n) => !e.def.phases || bossPh(e) >= n;   // a boss can keep its own HP (Pro: the Minotaur's 4x is in his stats)
   /* ---------- music player: streams tracks from assets/music, synth ambient as fallback ---------- */
   const TP = { audio: null, i: opts.musicShuffle ? Math.max(0, mixNext(MUSIC_TRACKS)) : Math.floor(Math.random() * MUSIC_TRACKS.length), cur: null, failed: false, pick: null };
   function music(on) {
@@ -2931,6 +2939,7 @@ function play(container, project, opts) {
     if (e.state === 'dead') return;
     // 1.3.3 co-op (opts.coop): every client runs the same enemies; your hits go to the room so your partner's copy takes them too
     if (opts.coop && byPlayer && !fromPeer && dmg > 0) fire('ehit', { i: G.enemies.indexOf(e), dmg: Math.round(dmg * 10) / 10, x: e.x, y: e.y, z: e.z });
+    if (e.state === 'stagger' && e.def.exposedMul) dmg *= e.def.exposedMul;   // 1.4.0: the weak-point window
     e.hp -= dmg; e.flashT = 0.1; e.hurtT = (e.hurtT || 0) + dmg;
     if (animOf(e)) e.flinchT = 1;                                // 1.3.2: gunners jolt back when hit (1.3.3: every animated enemy)
     if (byPlayer && (e.def.bossMusic || e.def.boss)) meetBoss(e);   // 1.3.2: shooting a boss counts as meeting it
@@ -2938,7 +2947,16 @@ function play(container, project, opts) {
     if (byPlayer) fire('hit', { sub: e.sub, x: e.x, y: e.y, z: e.z + liftOf(e.def) + (e.def.hover || 0) + (e.def.hover ? 0 : e.def.h * 0.6), dmg, kill: e.hp <= 0, boss: !!(e.def && e.def.boss), floor: e.z });
     if (e.def.boss && e.def.stagger && e.hp > 0 && (e.state === 'chase' || e.state === 'attack' || e.state === 'charge')) {   // 1.3.4: heavy hits make the boss reel
       e.stagAcc = (e.stagAcc || 0) + dmg;
-      if (e.stagAcc >= (e.maxHp || e.def.hp) * e.def.stagger) { e.stagAcc = 0; e.state = 'stagger'; e.t = e.t0 = 0.62; e.moving = false; Sound.play('pain', distVol(e.x, e.y)); fire('boss_stagger', { x: e.x, y: e.y, z: e.z }); }
+      if (e.stagAcc >= (e.maxHp || e.def.hp) * e.def.stagger && !(e.stagCool > 0)) { e.stagAcc = 0; e.state = 'stagger'; e.t = e.t0 = e.def.staggerT || 0.62; e.stagCool = (e.def.staggerCool || 0) + e.t0; e.moving = false; Sound.play('pain', distVol(e.x, e.y)); fire('boss_stagger', { x: e.x, y: e.y, z: e.z, t: e.t0 }); }
+    }
+    if (e.def.phases && e.hp > 0 && e.state !== 'warping' && e.state !== 'seated' && e.state !== 'idle') {   // 1.4.0: phase change = long exposed reel + pickups
+      const ph = bossPh(e);
+      if (ph > (e.ph || 1)) {
+        e.ph = ph; e.state = 'stagger'; e.t = e.t0 = e.def.phaseStagger || 2.2; e.stagAcc = 0; e.stagCool = e.t0 + 1; e.moving = false; e.chargeCd = Math.max(e.chargeCd || 0, 2.5);
+        Sound.play('alert', distVol(e.x, e.y)); G.shake = Math.max(G.shake || 0, 0.5);
+        fire('boss_phase', { phase: ph, x: e.x, y: e.y, z: e.z, t: e.t0 });
+        if (e.def.phaseDrop && PICKUP_DEFS[e.def.phaseDrop]) for (let k = 0; k < (e.def.phaseDropN || 1); k++) { const d = pickWarpNear(G.px, G.py, 2.4); handle.spawnPickup(e.def.phaseDrop, d.x, d.y, d.z); }
+      }
     }
     if (e.state === 'idle') alert(e);
     if (e.hp <= 0) {
@@ -3321,7 +3339,7 @@ function play(container, project, opts) {
     else if (e.state === 'attack') { rx -= 0.26 * wE; z -= 0.05 * H * wE; glow += 0.9 * wE; chest += 1.3 * wE; }                                        // draws the fireball into his chest
     else if (e.state === 'charge' && e.phase === 'wind') { rx -= 0.34 * wE; y += 0.05 * H * wE; rz += 0.05 * Math.sin(time * 38) * wE; glow += 1.5 * wE; chest += 0.9 * wE; }   // the roar: rear back and shudder
     else if (e.state === 'charge') { rx += 0.42; z += 0.06 * H; rz += 0.07 * Math.sin(time * 16); glow = 1.7; chest = 0.8; }                            // head down, horns first
-    else if (e.state === 'stagger') { const s = e.t0 ? clamp(e.t / e.t0, 0, 1) : 0; rx -= 0.34 * Math.sin(s * Math.PI); rz += 0.14 * Math.sin(time * 24) * s; y -= 0.05 * H * s; z -= 0.08 * H * s; glow = 0.25; }
+    else if (e.state === 'stagger') { const s = e.t0 ? clamp(e.t / e.t0, 0, 1) : 0; rx -= 0.34 * Math.sin(s * Math.PI); rz += 0.14 * Math.sin(time * 24) * s; y -= 0.05 * H * s; z -= 0.08 * H * s; glow = 0.25; if (e.def.exposedMul) chest = 1.5 + 0.5 * Math.sin(time * 14); }   // 1.4.0: the exposed core blazes
     if (l > 0) {                                                   // the release: a lunge forward (slam: deeper, with a twist back through the cleave)
       const big = e.lungeKind === 'slam' ? 1 : e.lungeKind === 'stop' ? 0.7 : 0.45;
       rx += 0.6 * l * big; z += 0.34 * H * l * big; y -= 0.07 * H * l * big; ry -= (e.lungeKind === 'slam' ? 0.45 : 0) * l; glow += 0.8 * l; chest += (e.lungeKind === 'palm' ? 1.4 : 0.5) * l;
@@ -3553,7 +3571,7 @@ function play(container, project, opts) {
       const d = Math.hypot(G.px - w.x, G.py - w.y);
       if (!w.hit && Math.abs(d - w.r) < 0.32 && state === 'playing') {   // the ring is passing under you
         const grounded = G.onGround && Math.abs(G.pz - w.z) < 0.3, dashing = G.dashT > 0;
-        if (grounded && !dashing && w.dmg > 0 && los(w.x, w.y, G.px, G.py)) { w.hit = true; damagePlayer(w.dmg * diff().dmg, w.x, w.y); fire('quakeHit', { dmg: w.dmg }); }
+        if (grounded && !dashing && w.dmg > 0 && los(w.x, w.y, G.px, G.py)) { w.hit = true; damagePlayer(w.dmg * bdm(w.e), w.x, w.y); fire('quakeHit', { dmg: w.dmg }); }
         else if (d < w.r) w.hit = true;                           // cleared it (jumped / dashed): it can't hit you on the way out
       }
       if (w.r >= w.max) { G.world.remove(m); m.material.dispose(); G.waves.splice(i, 1); }
@@ -4017,6 +4035,7 @@ function play(container, project, opts) {
       return;
     }
     if (e.chargeCd != null) e.chargeCd -= dt;
+    if (e.stagCool > 0) e.stagCool -= dt;
     if (e.state === 'stagger') {                                  // 1.3.4: reeling from a heavy hit: no attacks for a moment
       e.t -= dt; e.moving = false; if (e.t <= 0) { e.state = 'chase'; e.cd = Math.max(e.cd, 0.2); }
     } else if (e.state === 'charge') {                            // 1.3.4: roar, then a head-down bull rush
@@ -4035,7 +4054,7 @@ function play(container, project, opts) {
         if (Math.random() < dt * 14) smoke(e.x, e.z + 0.1, e.y, 1);
         const reach = Math.hypot(tgt.x - e.x, tgt.y - e.y);
         if (!e.chHit && reach < def.r + 0.8 && Math.abs((tgt.z || 0) - e.z) < 1.2) {
-          e.chHit = true; const dmg = (C.dmg || 30) * diff().dmg;
+          e.chHit = true; const dmg = (C.dmg || 30) * bdm(e);
           if (tgt.local) { damagePlayer(dmg, e.x, e.y); G.vx += Math.cos(e.cdir) * 7; G.vy += Math.sin(e.cdir) * 7; G.shake = Math.max(G.shake || 0, 0.9); }
           else fire('boss_hit', { targetId: tgt.id, dmg: Math.round(dmg) });
         }
@@ -4050,30 +4069,30 @@ function play(container, project, opts) {
       if (e.t <= 0) {
         if (e.attackKind === 'melee') {
           if (dist <= def.meleeR + 0.35) {
-            const dmg = def.melee * diff().dmg;
+            const dmg = def.melee * bdm(e);
             if (tgt.local) damagePlayer(dmg, e.x, e.y);
             else fire('boss_hit', { targetId: tgt.id, dmg: Math.round(dmg) });
           }
           e.lungeT = 1; e.lungeKind = 'slam';                       // 1.3.4: the cleave lands: lunge, and the floor ripples out
-          if (def.slam) { startQuake(e, Object.assign({ charge: 0.05, color: 0xff5a1e }, def.slam)); G.shake = Math.max(G.shake || 0, Math.max(0, 0.8 - dist * 0.07)); }
+          if (def.slam && phOk(e, 2)) { startQuake(e, Object.assign({ charge: 0.05, color: 0xff5a1e }, def.slam)); G.shake = Math.max(G.shake || 0, Math.max(0, 0.8 - dist * 0.07)); }
         } else {
           const mz = e.z + def.h * 0.62, tz = tgt.z + 0.5, d3 = Math.max(0.2, Math.hypot(dx, dy, tz - mz));
           const ox = e.x + Math.cos(e.ang) * 0.7, oy = e.y + Math.sin(e.ang) * 0.7;
           const vx = dx / d3, vy = dy / d3, vz = (tz - mz) / d3, sp = def.palmSpeed || 7.5;
-          spawnProj('enemy', 'palm', ox, oy, mz, vx, vy, vz, sp, def.dmg * diff().dmg, 0);
-          if (def.enrage && e.hp < (e.maxHp || def.hp) * def.enrage) [-0.24, 0.24].forEach(a => {   // 1.3.4: enraged (low HP): a fan of three fireballs
-            const c = Math.cos(a), s2 = Math.sin(a); spawnProj('enemy', 'palm', ox, oy, mz, vx * c - vy * s2, vx * s2 + vy * c, vz, sp, def.dmg * diff().dmg * 0.7, 0); });
+          spawnProj('enemy', 'palm', ox, oy, mz, vx, vy, vz, sp, def.dmg * bdm(e), 0);
+          if (def.enrage && (def.phases ? bossPh(e) >= 3 : e.hp < (e.maxHp || def.hp) * def.enrage)) [-0.24, 0.24].forEach(a => {   // 1.3.4: enraged (low HP): a fan of three fireballs
+            const c = Math.cos(a), s2 = Math.sin(a); spawnProj('enemy', 'palm', ox, oy, mz, vx * c - vy * s2, vx * s2 + vy * c, vz, sp, def.dmg * bdm(e) * 0.7, 0); });
           e.lungeT = 0.7; e.lungeKind = 'palm';
           if (animOf(e)) gunFire(e);                               // 1.3.3: the palm blast flashes at his chest and kicks him back
           fire('proj', { kind: 'palm', x: ox, y: oy, z: mz, dx: vx, dy: vy, dz: vz });
           Sound.play('bolt', distVol(e.x, e.y));
         }
-        e.state = 'chase'; e.cd = def.cd * diff().cd * rand(0.85, 1.2);
+        e.state = 'chase'; e.cd = def.cd * diff().cd * rand(0.85, 1.2) * (def.phases ? [1, 1, 0.92, 0.82][bossPh(e)] : 1);
       }
     } else {
       // chase / combat
       if (see && dist <= def.meleeR && e.cd <= 0) { e.state = 'attack'; e.attackKind = 'melee'; e.t = e.t0 = def.meleeWindup || 0.38; e.moving = false; fire('boss_windup', { kind: 'melee' }); }
-      else if (def.charge && see && e.cd <= 0 && (e.chargeCd || 0) <= 0 && dist > 3.0 && dist < (def.charge.range || 12)) {   // 1.3.4: a roar, then the bull rush
+      else if (def.charge && phOk(e, 2) && see && e.cd <= 0 && (e.chargeCd || 0) <= 0 && dist > 3.0 && dist < (def.charge.range || 12)) {   // 1.3.4: a roar, then the bull rush
         e.state = 'charge'; e.phase = 'wind'; e.t = e.t0 = def.charge.windup || 0.8; e.chHit = false; e.moving = false; Sound.play('alert', distVol(e.x, e.y)); fire('boss_roar', { x: e.x, y: e.y, z: e.z }); }   // t0: windup length for the 1.3.3 pose
       else if (see && dist < def.range && e.cd <= 0) { e.state = 'attack'; e.attackKind = 'palm'; e.t = e.t0 = def.windup || 0.42; e.moving = false; fire('boss_windup', { kind: 'palm' }); }
       else if (e.warpCd <= 0 && dist > 2.2) {

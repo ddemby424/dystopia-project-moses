@@ -56,6 +56,9 @@ function makeSfx(RT) {
     whoosh() { hiss('bandpass', 2200, 380, 0.26, 0.35); tone('sine', 180, 90, 0.2, 0.05); api.played.whoosh = (api.played.whoosh || 0) + 1; },
     thump() { tone('sine', 72, 34, 0.28, 0.55); hiss('lowpass', 400, 80, 0.15, 0.2); api.played.thump = (api.played.thump || 0) + 1; },
     orb() { tone('sine', 880, 1320, 0.1, 0.05); tone('sine', 1320, 1760, 0.1, 0.04, 0.06); },
+    // 2.0 boss telegraphs: a rising warning whine on every wind-up, a long one on the charge roar, a metal clang when his core is exposed
+    warn(long) { const L = long ? 1.0 : 0.6; tone('sawtooth', 180, 720, L, 0.06); tone('sine', 360, 1440, L, 0.05); },
+    clang() { tone('square', 620, 590, 0.4, 0.08); tone('sine', 1240, 1180, 0.6, 0.06); tone('sine', 90, 40, 0.3, 0.4); hiss('highpass', 5000, 3000, 0.12, 0.15); },
     // continuous low thruster hum; level 0..1 follows how close hovering enemies are
     hum(level) {
       if (!ctx) return;
@@ -278,6 +281,7 @@ export function installJuice(RT, opts) {
   function flash(node, cls, ms) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); clearTimeout(node._t); node._t = setTimeout(() => node.classList.remove(cls), ms); }
 
   /* ---- engine events ---- */
+  function callout(text) { if (!ui || !ui.streak) return; ui.streak.textContent = text; flash(ui.streak, 'on', 1500); st.lastCallout = text; }
   function onEvent(ev, a) {
     if (!H || !ui) return;
     const G = H.game; if (!G) return;
@@ -293,6 +297,14 @@ export function installJuice(RT, opts) {
         ui.dmg.style.transform = `rotate(${rel.toFixed(0)}deg)`; ui.dmg.style.setProperty('--a', Math.min(1, 0.45 + a.dmg / 30).toFixed(2));
         flash(ui.dmg, 'on', 520); st.lastHurtAngle = rel;
       }
+    } else if (ev === 'boss_windup' || ev === 'boss_roar') {   // 2.0: every boss attack is telegraphed by sound as well as the chest glow
+      sfx.warn(ev === 'boss_roar');
+      if (ev === 'boss_roar') callout('CHARGE — SIDESTEP');
+    } else if (ev === 'boss_stagger') {
+      sfx.clang(); callout('CORE EXPOSED');
+    } else if (ev === 'boss_phase') {
+      sfx.clang(); sfx.thump();
+      callout(a.phase === 2 ? 'PHASE 2 · HE CHARGES' : 'PHASE 3 · FINAL FURY');
     } else if (ev === 'shot') {                                  // 1. crisper arm-cannon kick + ring fire sound
       G.recoil = 1.55;                                             // engine set 1; the view model kicks further back
       if (!(RT.WEAPON_DEFS[a] || {}).ammo) sfx.fire();
