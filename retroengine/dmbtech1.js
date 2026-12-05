@@ -2140,9 +2140,10 @@ const SKIES = {
   overcast: { name: 'Overcast',     top: '#2b3036', mid: '#4a5058', hor: '#6e737a', glow: '#8a8f96', stars: false },
   toxic:    { name: 'Toxic Haze',   top: '#06120a', mid: '#14301a', hor: '#4d6b1e', glow: '#a6ff3a', stars: false },
   void:     { name: 'Black Void',   top: '#000000', mid: '#020203', hor: '#08080a', glow: '#101014', stars: true },
-  bloodsky: { name: 'Blood Overcast', top: '#120a0b', mid: '#2a1414', hor: '#5a2620', glow: '#ffc8a8', stars: false, city: false, ground: '#170e0d' },   // 1.5.0
   lab:      { name: 'White Lab',    top: '#e8eef6', mid: '#d4dde8', hor: '#b8c4d0', glow: '#ffffff', stars: false, city: false, ground: '#cfd6de' }
 };
+// 1.5.0: Pro's shrine sky. Not enumerable, so the editor's sky list (Object.keys(SKIES)) doesn't offer it; SKIES.bloodsky still resolves for a host's lighting.sky.
+Object.defineProperty(SKIES, 'bloodsky', { enumerable: false, value: { name: 'Blood Overcast', top: '#120a0b', mid: '#2a1414', hor: '#5a2620', glow: '#ffc8a8', stars: false, city: false, ground: '#170e0d' } });
 function defaultProps() {
   return { ambient: '#8a93a8', ambientI: 0.55, sky: 'night', fogColor: '#0a0d14', fog: 0.045, wallH: 1.5, floorTex: 'concrete', ceilTex: 'ceiling', music: true, script: '', par: 180 };
 }
