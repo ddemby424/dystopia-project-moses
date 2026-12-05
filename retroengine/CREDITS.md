@@ -184,3 +184,12 @@ If you add your own models in Project → Custom 3D models, or share levels that
 | Energy-demon look (blue-white body, crackle arcs, point light) on the lightning soldiers | applied at runtime to `assets/models/soldier_swat.glb` | Original procedural work in DMB Tech 1 | original |
 
 The reflective Pro suit colours (metallic clearcoat, no body glow) are original work over Darcy D. Demby's existing Meshy suit (`pro/assets/pro_suit.glb`).
+
+## PRO 2.0: art direction, fonts and post-processing
+| Asset | File | Source | License |
+|---|---|---|---|
+| Big Shoulders Display (display type: title, menus, HUD numbers) | `pro/assets/fonts/BigShouldersDisplay-var.woff2` | The Big Shoulders Project Authors (Patric King / XOTypeCo), Google Fonts https://fonts.google.com/specimen/Big+Shoulders+Display, self-hosted | SIL Open Font License 1.1 (`pro/assets/fonts/OFL-BigShouldersDisplay.txt`) |
+| IBM Plex Mono (body text, labels, terminal) | `pro/assets/fonts/IBMPlexMono-400.woff2`, `IBMPlexMono-600.woff2` | IBM Corp., Google Fonts https://fonts.google.com/specimen/IBM+Plex+Mono, self-hosted | SIL Open Font License 1.1 (`pro/assets/fonts/OFL-IBMPlexMono.txt`) |
+| Chakra Petch, Black Ops One (still used by the 1.6.x splash and lobby fallbacks) | `../fonts/*.woff2` (repo root) | Google Fonts, now self-hosted instead of loaded from fonts.googleapis.com | SIL Open Font License 1.1 |
+
+Original work (2.0): the Pandemonium Inc. front end (lit CSS set, film grain generated in code, scanlines, line icons), the synthesised UI sounds and boss warning sounds, the results screen and grade stamp, the credits roll, DMB Tech 1 1.4.0's post stack (bloom, colour grade, vignette, grain, chromatic aberration), wall-base AO / grime shader and the boss phase rules. No new third-party models, textures or music were added in 2.0.

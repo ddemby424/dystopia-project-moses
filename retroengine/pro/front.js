@@ -302,7 +302,7 @@ export function installFront(o) {
         <dl class="fr-stats">
           <dt>Time</dt><dd>${fmtT(r.time)}</dd>
           <dt>Kills</dt><dd>${r.kills} / ${r.total}</dd>
-          <dt>Accuracy</dt><dd>${g.acc}%</dd>
+          <dt>Accuracy</dt><dd>${r.shots ? g.acc + '%' : '—'}</dd>
           <dt>Score</dt><dd>${(r.score || 0).toLocaleString()}</dd>
           <dt>Best</dt><dd>${esc(r.best || g.letter)}</dd>
         </dl>
