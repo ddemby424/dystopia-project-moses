@@ -1,5 +1,5 @@
 /* =====================================================================
-   DMB Tech 1 v1.4.0 — standalone first-person engine for the browser.
+   DMB Tech 1 v1.5.0 — standalone first-person engine for the browser.
    ES module. Peer dependency: Three.js r128 (do not bundle).
    See README.md for the public API, .retro format, and import map.
    DMB Tech 1 — Darcy D. Demby, Chief Software Architect,
@@ -11,11 +11,11 @@ import { SkeletonUtils } from 'three/addons/utils/SkeletonUtils.js';
 // Module namespace objects are immutable; the runtime attaches loaders on THREE like the classic build did.
 const THREE = Object.assign({}, THREE_NS, { GLTFLoader, SkeletonUtils });
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 
 export function createRuntime() {
 'use strict';
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const EYE = 0.62;            // eye height above the floor
 const PLAYER_R = 0.22;       // player collision radius (in cells)
 // Remote players: body height to match a real player's eye (EYE / 0.73, the Doom view-to-body ratio),
@@ -155,6 +155,13 @@ const Sound = (function () {
       case 'jump': noise(0.08, 500, 1, 0.08 * v, 'bandpass'); break;
       case 'win': [523, 659, 784, 1046].forEach((f, i) => tone(0.25, f, f, 'triangle', 0.15 * v, i * 0.12)); break;
       case 'ui': tone(0.04, 900, 900, 'sine', 0.06 * v); break;
+      // 1.5.0 arm-cannon modes: selector click-clack, EMP charge + blast, .50 cal thump, overheat hiss, vent
+      case 'clack': noise(0.035, 3200, 4, 0.32 * v, 'bandpass'); tone(0.03, 1900, 1500, 'square', 0.07 * v); noise(0.05, 1500, 3, 0.36 * v, 'bandpass', 0.11); tone(0.06, 180, 110, 'square', 0.12 * v, 0.11); break;
+      case 'empcharge': tone(0.3, 300, 2400, 'sawtooth', 0.09 * v); tone(0.3, 600, 4800, 'sine', 0.05 * v); break;
+      case 'empfire': tone(0.5, 2200, 60, 'sawtooth', 0.2 * v); noise(0.45, 5200, 0.8, 0.4 * v, 'highpass'); tone(0.35, 70, 35, 'sine', 0.45 * v); break;
+      case 'cal50': noise(0.09, 1400, 0.7, 0.5 * v); tone(0.07, 140, 45, 'square', 0.22 * v); noise(0.03, 5000, 1, 0.12 * v, 'highpass'); break;
+      case 'overheat': noise(0.9, 6000, 0.6, 0.3 * v, 'highpass'); tone(0.6, 900, 300, 'square', 0.06 * v); tone(0.12, 1400, 1400, 'square', 0.08 * v, 0.05); break;
+      case 'vent': noise(0.4, 2500, 1, 0.18 * v, 'bandpass'); tone(0.1, 600, 900, 'triangle', 0.07 * v, 0.3); break;
     }
   }
   // Generative dark ambient music: two detuned drones + random minor-key blips.
@@ -279,6 +286,7 @@ const TEX_DEFS = {
   marble_veined:   { name: 'Veined Marble',     rough: 0.38, metal: 0.04, bump: 2.4, clean: true },
   marble_stained:  { name: 'Stained Marble',    rough: 0.48, metal: 0.03, bump: 2.6, clean: true },
   marble_dark:     { name: 'Dark Marble',       rough: 0.46, metal: 0.05, bump: 2.2, clean: true },
+  marble_shrine:   { name: 'Shrine Floor Marble', rough: 0.4, metal: 0.04, bump: 2.8, clean: true },   // 1.5.0: a host's darker, heavily veined stone floor (not in the editor's brush lists)
   water:           { name: 'Shrine Water',      rough: 0.08, metal: 0.15, bump: 0.6, clean: true }
 };
 const WALL_TEXTURES = ['concrete', 'concrete_dark', 'brick', 'brick_weathered', 'metal_panel', 'tech', 'rust', 'hazard', 'tile', 'tile_dark', 'wood', 'server', 'grate', 'plate', 'fence', 'sidewalk', 'curb', 'riveted', 'vent', 'stained', 'lab_panel', 'office_wall', 'office_dark', 'med_wall', 'clean_metal', 'marble', 'marble_veined', 'marble_stained', 'marble_dark'];
@@ -305,7 +313,7 @@ function paintTexture(id, S) {
     riveted: [86, 90, 96], vent: [58, 62, 66], stained: [86, 80, 70], chevron: [64, 64, 62],
     lab_panel: [214, 218, 222], office_wall: [208, 206, 200], office_dark: [78, 74, 68], med_wall: [214, 222, 228], carpet: [86, 72, 58],
     polished_tile: [200, 206, 212], clean_metal: [168, 174, 180], bright_panel: [230, 234, 238],
-    marble: [238, 236, 232], marble_veined: [228, 226, 222], marble_stained: [214, 208, 200], marble_dark: [168, 164, 158], water: [36, 56, 58]
+    marble: [238, 236, 232], marble_veined: [228, 226, 222], marble_stained: [214, 208, 200], marble_dark: [168, 164, 158], marble_shrine: [118, 108, 100], water: [36, 56, 58]
   }[id] || [100, 100, 100];
   for (let i = 0; i < S * S; i++) {
     let k = 0.75 + (n1[i] - 0.5) * 0.7 + (n2[i] - 0.5) * 0.35;
@@ -570,6 +578,20 @@ function paintTexture(id, S) {
       glowRect(5, 5, 22, 22, '#ffffff'); glowRect(37, 5, 22, 22, '#ffffff');
       glowRect(5, 37, 22, 22, '#f4f8ff'); glowRect(37, 37, 22, 22, '#ffffff');
       break;
+    case 'marble_shrine': {                                     // 1.5.0: aged temple floor: slabs of differing tone, bold dark veins with fine branches
+      for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) rect(sx * 32, sy * 32, 32, 32, `rgba(${R() < 0.5 ? '30,20,16' : '255,240,225'},${(0.05 + R() * 0.12).toFixed(2)})`);
+      c.lineCap = 'round';
+      for (let i = 0; i < 9; i++) {
+        let vx = R() * 64, vy = R() * 64; const pts = [[vx, vy]];
+        for (let k = 0; k < 8; k++) { vx += (R() - 0.45) * 14; vy += (R() - 0.4) * 12; pts.push([vx, vy]); }
+        const draw = (w, col) => { c.strokeStyle = col; c.lineWidth = w * u; c.beginPath(); c.moveTo(pts[0][0] * u, pts[0][1] * u); pts.slice(1).forEach(q => c.lineTo(q[0] * u, q[1] * u)); c.stroke(); };
+        draw(2.6 + R() * 2, 'rgba(40,28,24,.28)'); draw(0.7 + R() * 0.9, i % 3 ? 'rgba(34,22,18,.85)' : 'rgba(96,30,22,.7)');   // soft halo + sharp core vein (some blood-red)
+        for (let b = 0; b < 3; b++) { const q = pts[1 + ((R() * 6) | 0)]; let bx = q[0], by = q[1]; c.strokeStyle = 'rgba(50,36,30,.55)'; c.lineWidth = 0.45 * u; c.beginPath(); c.moveTo(bx * u, by * u); for (let k = 0; k < 3; k++) { bx += (R() - 0.5) * 9; by += (R() - 0.5) * 9; c.lineTo(bx * u, by * u); } c.stroke(); }
+      }
+      for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(255,246,236,.22)'; c.lineWidth = 0.5 * u; c.beginPath(); let vx = R() * 64, vy = R() * 64; c.moveTo(vx * u, vy * u); for (let k = 0; k < 5; k++) { vx += (R() - 0.5) * 16; vy += (R() - 0.5) * 16; c.lineTo(vx * u, vy * u); } c.stroke(); }
+      line(0, 32, 64, 32, 'rgba(10,6,4,.6)', 1.1); line(32, 0, 32, 64, 'rgba(10,6,4,.55)', 1.1); line(0, 0.5, 64, 0.5, 'rgba(10,6,4,.45)', 1); line(0.5, 0, 0.5, 64, 'rgba(10,6,4,.45)', 1);   // slab joints
+      break;
+    }
     case 'marble': case 'marble_veined': case 'marble_stained': case 'marble_dark': {
       // Veins: a few wandering dark strokes plus faint slab joints. Stained adds rust/blood patches.
       const vein = id === 'marble_dark' ? 'rgba(20,16,14,.55)' : 'rgba(80,70,64,.55)';
@@ -1165,6 +1187,15 @@ function buildPickupMesh(sub) {
     cyl(inner, 0.03, 0.03, 0.04, 8, mat(0x9aa0a8, { metal: 0.9 }), 0, 0.14, 0);
   } else if (sub === 'pack_ammo') {
     box(inner, 0.28, 0.15, 0.17, mat(0x2c2f26, { metal: 0.5, rough: 0.6 })); box(inner, 0.29, 0.025, 0.18, glowMat(0xffa818), 0, 0.03, 0); box(inner, 0.08, 0.04, 0.05, mat(0x6a6d70, { metal: 0.9 }), 0, 0.095, 0);
+  } else if (sub === 'c_rockets') {                             // 1.5.0 cannon ammo: two rockets on a crate (orange = ROCKETS mode)
+    box(inner, 0.28, 0.08, 0.18, mat(0x2c2a26, { metal: 0.5, rough: 0.6 }), 0, -0.04, 0);
+    [-0.05, 0.05].forEach(z => { cyl(inner, 0.034, 0.034, 0.26, 10, mat(0x55585c, { metal: 0.7, rough: 0.4 }), 0, 0.04, z).rotation.z = Math.PI / 2; cyl(inner, 0.02, 0.034, 0.05, 10, glowMat(0xff6a1a), 0.155, 0.04, z).rotation.z = -Math.PI / 2; });
+  } else if (sub === 'c_belt') {                                // .50 cal belt box (amber = .50 CAL mode)
+    box(inner, 0.26, 0.15, 0.17, mat(0x3a3f22, { metal: 0.35, rough: 0.7 })); box(inner, 0.27, 0.03, 0.18, glowMat(0xffc21a), 0, 0.03, 0);
+    for (let i = 0; i < 6; i++) cyl(inner, 0.012, 0.012, 0.07, 6, mat(0xc89a3c, { metal: 0.9, rough: 0.3 }), -0.1 + i * 0.04, 0.1, 0.05);
+  } else if (sub === 'c_cells') {                               // EMP cell canister (violet = EMP mode)
+    cyl(inner, 0.07, 0.07, 0.24, 12, mat(0x262a31, { metal: 0.8, rough: 0.35 }), 0, 0, 0); [-0.07, 0, 0.07].forEach(y => cyl(inner, 0.073, 0.073, 0.022, 12, glowMat(0xa48cff), 0, y, 0));
+    cyl(inner, 0.03, 0.03, 0.04, 8, mat(0x9aa0a8, { metal: 0.9 }), 0, 0.14, 0);
   } else if (sub.indexOf('ammo_') === 0) {
     const col = { ammo_bullets: 0x4b5d23, ammo_shells: 0x7a2a1a, ammo_cells: 0x1d4f6b, ammo_rockets: 0x5a5a5a }[sub];
     box(inner, 0.26, 0.15, 0.17, mat(col, { metal: 0.3 })); box(inner, 0.27, 0.03, 0.18, glowMat(sub === 'ammo_cells' ? 0x38f2ff : 0xffc21a), 0, 0.03, 0);
@@ -1538,6 +1569,12 @@ function projMats(color) {
   return (F.projMats[color] = { core, halo });
 }
 let _puffTex = null, _scorchTex = null;
+let _dotTex = null;
+function sparkDot() {   // 1.5.0: soft round spark sprite
+  if (_dotTex) return _dotTex; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d');
+  const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+  _dotTex = new THREE.CanvasTexture(c); return _dotTex;
+}
 function puffTexture() {
   if (_puffTex) return _puffTex;
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
@@ -2103,6 +2140,7 @@ const SKIES = {
   overcast: { name: 'Overcast',     top: '#2b3036', mid: '#4a5058', hor: '#6e737a', glow: '#8a8f96', stars: false },
   toxic:    { name: 'Toxic Haze',   top: '#06120a', mid: '#14301a', hor: '#4d6b1e', glow: '#a6ff3a', stars: false },
   void:     { name: 'Black Void',   top: '#000000', mid: '#020203', hor: '#08080a', glow: '#101014', stars: true },
+  bloodsky: { name: 'Blood Overcast', top: '#120a0b', mid: '#2a1414', hor: '#5a2620', glow: '#ffc8a8', stars: false, city: false, ground: '#170e0d' },   // 1.5.0
   lab:      { name: 'White Lab',    top: '#e8eef6', mid: '#d4dde8', hor: '#b8c4d0', glow: '#ffffff', stars: false, city: false, ground: '#cfd6de' }
 };
 function defaultProps() {
@@ -2267,8 +2305,8 @@ function makePost(renderer) {
       ' c += (texture2D(t, vUv + d * 1.385).rgb + texture2D(t, vUv - d * 1.385).rgb) * 0.316; c += (texture2D(t, vUv + d * 3.231).rgb + texture2D(t, vUv - d * 3.231).rgb) * 0.070; gl_FragColor = vec4(c, 1.0); }' });
   const comp = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: VS,
     uniforms: { t: { value: main.texture }, tb: { value: A.texture }, bloom: { value: 0.85 }, tint: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: new THREE.Vector3(0, 0, 0) },
-      gain: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.45 }, grain: { value: 0.035 }, ca: { value: 0.006 }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, flash: { value: new THREE.Vector3(0, 0, 0) } },
-    fragmentShader: `uniform sampler2D t, tb; uniform float bloom, gain, sat, con, vig, grain, ca, time; uniform vec3 tint, lift, flash; uniform vec2 res; varying vec2 vUv;
+      gain: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, gam: { value: 1 }, hi: { value: 0 }, vig: { value: 0.45 }, grain: { value: 0.035 }, ca: { value: 0.006 }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, flash: { value: new THREE.Vector3(0, 0, 0) } },
+    fragmentShader: `uniform sampler2D t, tb; uniform float bloom, gain, sat, con, vig, grain, ca, time, gam, hi; uniform vec3 tint, lift, flash; uniform vec2 res; varying vec2 vUv;
       void main() {
         vec2 d = vUv - 0.5; float r2 = dot(d, d);
         vec3 c = vec3(texture2D(t, vUv - d * ca * r2 * 4.0).r, texture2D(t, vUv).g, texture2D(t, vUv + d * ca * r2 * 4.0).b);
@@ -2276,6 +2314,8 @@ function makePost(renderer) {
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, sat);
         c = (c - 0.5) * con + 0.5;
+        c = pow(max(c, 0.0), vec3(gam));                                    // 1.5.0: shadow depth (gam > 1 deepens the darks, whites stay put)
+        c = c / (1.0 + hi * max(c - 0.75, 0.0));                             // 1.5.0: highlight roll-off (bright marble keeps its veins)
         c = c * tint * gain + lift * (1.0 - c);
         c *= 1.0 - vig * smoothstep(0.08, 0.5, r2);
         c += flash;
@@ -2291,7 +2331,7 @@ function makePost(renderer) {
       g = g || {}; const U = comp.uniforms, hx = (v, def) => { const c = new THREE.Color(v || def); return new THREE.Vector3(c.r, c.g, c.b); };
       U.tint.value.copy(hx(g.tint, '#ffffff')); U.lift.value.copy(hx(g.lift, '#000000')).multiplyScalar(g.liftK != null ? +g.liftK : 0.04);
       U.gain.value = g.gain != null ? +g.gain : 1; U.sat.value = g.sat != null ? +g.sat : 1; U.con.value = g.con != null ? +g.con : 1.06;
-      U.vig.value = g.vig != null ? +g.vig : 0.45; U.bloom.value = g.bloom != null ? +g.bloom : 0.85; bright.uniforms.th.value = g.th != null ? +g.th : 0.72;
+      U.gam.value = g.gam != null ? +g.gam : 1; U.hi.value = g.hi != null ? +g.hi : 0; U.vig.value = g.vig != null ? +g.vig : 0.45; U.bloom.value = g.bloom != null ? +g.bloom : 0.85; bright.uniforms.th.value = g.th != null ? +g.th : 0.72;
     },
     begin() {
       renderer.getDrawingBufferSize(V);
@@ -2460,6 +2500,10 @@ function play(container, project, opts) {
   wScene.add(new THREE.HemisphereLight(0xb8c4d8, 0x2a2622, 0.55));
   const wSun = new THREE.DirectionalLight(0xffffff, 0.6); wSun.position.set(0.5, 1, 0.6); wScene.add(wSun);
   const wMuzzle = new THREE.PointLight(0xffc070, 0, 2); wMuzzle.position.set(0.1, 0, -0.6); wScene.add(wMuzzle);
+  const CAN = opts.cannon ? cannonModes(opts.cannon) : null;    // 1.5.0: Pro's single arm cannon with four modes
+  const vmI = () => (CAN ? CAN[0].w : G.cur);                  // the one view model every mode uses
+  const modeI = () => (CAN ? Math.max(0, CAN.findIndex(m => m.w === G.cur)) : -1);
+  const wGlow = new THREE.PointLight(0x4fe8ff, 0, 0.9); wGlow.position.set(0.15, -0.1, -0.5); wScene.add(wGlow);
   const weaponMeshes = WEAPON_DEFS.map((w, i) => { const m = buildWeaponMesh(i); m.visible = false; wScene.add(m); return m; });
   weaponMeshes.forEach((wm, i) => { const spec = slotSrc('weapon_' + i); if (!spec) return;
     loadGlb(spec.src).then(gltf => { if (!gltf || destroyed) return; const gun = buildGunFromGlb(gltf.scene, Object.assign({ len: 0.5 }, spec)); if (!gun) return;
@@ -2474,7 +2518,7 @@ function play(container, project, opts) {
   let shellI = 0;
   // 1.3.2: which hand holds the current weapon. opts.offHand = the main-hand slot (Pro: 1, his right-arm cannon); any other
   // weapon is drawn mirrored on the left. Without opts.offHand everything stays right-handed (editor games are unchanged).
-  const handSide = () => (opts.offHand != null && G && G.cur !== opts.offHand ? -1 : 1);
+  const handSide = () => (CAN ? 1 : opts.offHand != null && G && G.cur !== opts.offHand ? -1 : 1);
   function ejectShell(big) { const sh = shells[shellI++ % shells.length]; sh.m.material = big ? redShell : brass; sh.m.scale.setScalar(big ? 1.6 : 1);
     const sd = handSide(); sh.m.position.set(0.17 * sd, -0.1, -0.42); sh.v.set(rand(0.5, 0.9) * sd, rand(0.7, 1.1), rand(0.05, 0.25));   // 1.3.2: ejects to the gun's side
     sh.life = 0.7; sh.m.visible = true; sh.m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3)); }
@@ -2505,20 +2549,21 @@ function play(container, project, opts) {
     scene.background = fogC.clone();
     const world = new THREE.Group(); scene.add(world);
     buildLevelMeshes(L, world);
-    const sky = makeSky(P.sky); scene.add(sky);
+    const skyKey = LXo.sky && SKIES[LXo.sky] ? LXo.sky : P.sky;   // 1.5.0: a host can swap the sky dome (Pro's shrine: blood overcast)
+    const sky = makeSky(skyKey); scene.add(sky);
     // Lights: soft "ambient" sky/ground light + a pool of point lights moved to the lights nearest you.
     setAoLevel(L);
-    const amb = new THREE.Color(P.ambient).convertSRGBToLinear();   // editor colors are sRGB; lights work in linear
+    const amb = new THREE.Color(LXo.ambientColor || P.ambient).convertSRGBToLinear();   // editor colors are sRGB; lights work in linear
     const preset = P.lightPreset || '';
     const lab = preset === 'lab' || P.sky === 'lab';
     const LX = opts.lighting || {}, lx = (k, d) => (LX[k] == null ? d : +LX[k]);   // 1.3.4: a host's brighter lighting (Pro); none = as before
-    const hemiGround = Math.min(1, (P.hemiGround != null ? +P.hemiGround : (lab ? 0.78 : preset === 'clean' ? 0.42 : 0.3)) + lx('bounce', 0));   // ground colour = the bounce off floors and walls
+    const hemiGround = LXo.ground != null ? +LXo.ground : Math.min(1, (P.hemiGround != null ? +P.hemiGround : (lab ? 0.78 : preset === 'clean' ? 0.42 : 0.3)) + lx('bounce', 0));   // ground colour = the bounce off floors and walls
     const hemiCap = lab ? 2.2 : preset === 'clean' ? 1.25 : 1.2;
     const hemiI = (P.hemiI != null ? +P.hemiI : Math.min(P.ambientI, hemiCap) * (lab ? 1.85 : 1.75)) * lx('ambient', 1);
     const hemi = new THREE.HemisphereLight(amb, amb.clone().multiplyScalar(hemiGround), hemiI); scene.add(hemi);
     const moonI = (P.sunI != null ? +P.sunI : (lab ? 0.95 : preset === 'clean' ? 0.28 : 0.25)) * lx('sun', 1);
-    const moon = new THREE.DirectionalLight(new THREE.Color(SKIES[P.sky] ? SKIES[P.sky].glow : '#ffffff'), moonI);
-    moon.position.set(lab ? 0.15 : -0.4, lab ? 1.2 : 1, lab ? -0.55 : 0.3); scene.add(moon);
+    const moon = new THREE.DirectionalLight(new THREE.Color(LXo.sunColor || (SKIES[skyKey] ? SKIES[skyKey].glow : '#ffffff')), moonI);
+    moon.position.set(lab ? 0.15 : -0.4, lab ? 1.2 : 1, lab ? -0.55 : 0.3); if (Array.isArray(LXo.sunDir)) moon.position.set(+LXo.sunDir[0], +LXo.sunDir[1], +LXo.sunDir[2]); scene.add(moon);   // 1.5.0: lighting.sunDir = a raking key light
     const pool = []; for (let i = 0; i < Q().lights; i++) { const pl = new THREE.PointLight(0xffffff, 0, 6, 2); scene.add(pl); pool.push(pl); }
     const bodyCol = preset === 'emergency' ? 0xff4030 : (lab ? 0xf4f6fa : (preset === 'clean' ? 0xd0d8e4 : 0xc8d4ff));
     const bodyI = (lab ? 0.55 : (preset === 'clean' ? 0.28 : (preset === 'emergency' ? 0.4 : 0.22))) * lx('body', 1);
@@ -2562,6 +2607,11 @@ function play(container, project, opts) {
     if (keepInventory && carry.mag) g.mag = carry.mag.slice();
     if (keepInventory && carry.pack) { g.pack = Object.assign({}, carry.pack); g.points = carry.points || 0; }   // 1.3.3: points and the Pack carry into the next chapter
     if (keepInventory) { g.nades = carry.nades == null ? GRENADE.start : carry.nades; g.hp = carry.hp; g.armor = carry.armor; g.ammo = Object.assign({}, carry.ammo); g.owned = carry.owned.slice(); g.cur = carry.cur; }
+    if (CAN) {                                                     // 1.5.0: only the cannon's modes are owned (no wrench, no other guns)
+      g.owned = WEAPON_DEFS.map((w, i) => CAN.some(m => m.w === i)); if (!CAN.some(m => m.w === g.cur)) g.cur = CAN[0].w;
+      if (!keepInventory) Object.assign(g.ammo, (opts.cannon && opts.cannon.start) || { bullets: 150, rockets: 4, cells: 20 });
+      g.heat = 0; g.overT = 0; g.heatT = 9; g.empT = 0;
+    }
     // Doors: separate meshes so they can slide up into the ceiling.
     for (let i = 0; i < W * Hh; i++) {
       const k = L.kind[i]; if (!k) continue;
@@ -2589,8 +2639,9 @@ function play(container, project, opts) {
         if ((L.ceil[Math.floor(e.y) * W + Math.floor(e.x)] || P.ceilTex) !== 'sky' && mh > room) mesh.scale.setScalar(Math.max(0.7, room / mh));
         en.shadow = contactShadow(def); en.shadow.position.set(e.x, fh + 0.012, e.y); world.add(en.shadow);   // 1.6.1 contact shadow
       } else if (e.t === 'pickup') {
-        const mesh = buildPickupMesh(e.s); mesh.position.set(e.x, fh, e.y); world.add(mesh);
-        g.pickups.push({ sub: e.s, x: e.x, y: e.y, z: fh, mesh, taken: false });
+        const sub = CAN && CANNON_PICK[e.s] ? CANNON_PICK[e.s] : e.s;   // 1.5.0: guns in the map become cannon ammo
+        const mesh = buildPickupMesh(sub); mesh.position.set(e.x, fh, e.y); world.add(mesh);
+        g.pickups.push({ sub, x: e.x, y: e.y, z: fh, mesh, taken: false });
         if (e.s === 'chip') g.totalSecrets++; else g.totalItems++;
       } else if (e.t === 'prop') {
         const def = PROP_DEFS[e.s] || PROP_DEFS.crate, mesh = buildPropMesh(e.s); mesh.position.set(e.x, fh, e.y); mesh.rotation.y = e.r || 0; world.add(mesh);
@@ -2609,9 +2660,9 @@ function play(container, project, opts) {
     stageSafeSpawn(g, L);                                        // 1.3.3: nobody can see (or shoot) you at the start
     // Particle system: one Points object, re-used for sparks / smoke / explosions.
     const NP = 500, pgeo = new THREE.BufferGeometry();
-    pgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP * 3), 3));
-    pgeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NP * 3), 3));
-    const pts = new THREE.Points(pgeo, new THREE.PointsMaterial({ size: 0.07, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    pgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP * 6), 3));   // 1.5.0: two vertices per spark (head + tail)
+    pgeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NP * 6), 3));
+    const pts = new THREE.LineSegments(pgeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));   /* 1.5.0: thin fading streaks, never flat squares */
     pts.frustumCulled = false; scene.add(pts);
     g.particles = { pts, list: [], N: NP };
     g.puffs = makePuffs(scene);
@@ -2831,7 +2882,13 @@ function play(container, project, opts) {
     const w = WEAPON_DEFS[G.cur];
     if (input.reload) { input.reload = false; startReload(); }
     if (G.reloadT > 0) { G.reloadT -= dt; if (G.reloadT <= 0) { G.reloadT = 0; G.mag[G.cur] = Math.min(MAG_SIZE[G.cur], G.ammo[w.ammo] || 0); Sound.play('reload2'); } }
-    else if (w.ammo && G.mag[G.cur] <= 0 && G.ammo[w.ammo] > 0 && G.cd <= 0) startReload();
+    else if (w.ammo && !w.noMag && G.mag[G.cur] <= 0 && G.ammo[w.ammo] > 0 && G.cd <= 0) startReload();
+    if (CAN) {                                                     // 1.5.0: .50 cal heat + overheat lock, EMP charge-up
+      G.heatT += dt; const hs = w.heat || (CAN[3] && WEAPON_DEFS[CAN[3].w].heat);
+      if (G.overT > 0) { G.overT -= dt; G.heat = hs ? clamp(G.overT / hs.lock, 0, 1) : 0; if (G.overT <= 0) { G.overT = 0; G.heat = 0; Sound.play('vent'); fire('vented'); } }
+      else if (hs && G.heatT > 0.18) G.heat = Math.max(0, G.heat - dt * hs.cool);
+      if (G.empT > 0) { G.empT -= dt; if (G.empT <= 0) empBlast(G.empSpec); }
+    }
     // quick taps/clicks can start and end inside one frame on a slow phone: a latched tap still fires (buffered ~0.35 s)
     const tapped = input.fireTap && performance.now() - input.fireTap < 350;
     if ((input.fire || input.mouseFire || tapped) && G.switchT <= 0 && G.cd <= 0 && G.reloadT <= 0) { shoot(); input.fireTap = 0; if (!w.auto) { input.mouseFire = false; } }
@@ -2866,18 +2923,21 @@ function play(container, project, opts) {
   }
   function selectWeapon(i) {
     if (i === G.cur || !G.owned[i]) return;
+    if (CAN) { G.cur = i; G.switchT = 0.34; G.cd = Math.max(G.cd, 0.22); G.reloadT = 0; Sound.play('clack'); fire('mode', { i: modeI(), id: CAN[modeI()].id }); return; }   // 1.5.0: click-clack + reconfigure
     G.cur = i; G.switchT = 0.3; G.cd = Math.max(G.cd, 0.25); G.reloadT = 0; Sound.play('ui');
   }
   // Reload: refill the magazine from reserve ammo (ammo counts every round you carry, mag the loaded ones).
   function startReload() {
-    const i = G.cur, w = WEAPON_DEFS[i]; if (!w.ammo || G.reloadT > 0 || G.switchT > 0) return;
+    const i = G.cur, w = WEAPON_DEFS[i]; if (!w.ammo || w.noMag || G.reloadT > 0 || G.switchT > 0) return;
     if (G.mag[i] >= Math.min(MAG_SIZE[i], G.ammo[w.ammo])) return;
     G.reloadT = G.reloadMax = RELOAD_TIME[i]; Sound.play('reload');
   }
   function cycleWeapon(dir) {
+    if (CAN) { const n = CAN.length, c = modeI(); for (let k = 1; k <= n; k++) { const m = CAN[(c + dir * k + n * 4) % n]; if (hasAmmo(m.w)) { selectWeapon(m.w); return; } } return; }
     for (let n = 1; n <= WEAPON_DEFS.length; n++) { const i = (G.cur + dir * n + WEAPON_DEFS.length * 2) % WEAPON_DEFS.length; if (G.owned[i] && hasAmmo(i)) { selectWeapon(i); return; } }
   }
-  const hasAmmo = i => { const w = WEAPON_DEFS[i]; return !w.ammo || G.ammo[w.ammo] > 0; };
+  const hasAmmo = i => { const w = WEAPON_DEFS[i]; return !w.ammo || G.ammo[w.ammo] >= (w.cost || 1); };
+  function selectMode(k) { if (CAN && CAN[k]) selectWeapon(CAN[k].w); }
 
   /* ---------- shooting ---------- */
   // Shot magnetism from early DYSTOPIA v2 (combat.js, commit 16322b7): snap the shot toward the
@@ -2904,25 +2964,31 @@ function play(container, project, opts) {
   function shoot() {
     if (G.graceT > 0) endGrace();                                // 1.3.3: firing ends the get-ready window
     const w = WEAPON_DEFS[G.cur];
+    if (CAN && w.heat && G.overT > 0) { Sound.play('empty'); G.cd = 0.25; return; }   // 1.5.0: overheated .50 cal is locked until it vents
+    if (CAN && w.ammo && G.ammo[w.ammo] < (w.cost || 1)) { Sound.play('empty'); G.cd = 0.35; input.mouseFire = false; msg('NO ' + CAN[modeI()].label + ' AMMO — PULSE MODE'); fire('noammo', CAN[modeI()].id); selectWeapon(CAN[0].w); return; }
     if (w.ammo && G.ammo[w.ammo] <= 0) { Sound.play('empty'); G.cd = 0.3; input.mouseFire = false; for (let i = WEAPON_DEFS.length - 1; i >= 0; i--) if (G.owned[i] && hasAmmo(i) && i !== G.cur) { selectWeapon(i); break; } return; }
-    if (w.ammo) { const i = G.cur; if (G.mag[i] > G.ammo[w.ammo]) G.mag[i] = G.ammo[w.ammo]; if (G.reloadT > 0) return; if (G.mag[i] <= 0) { startReload(); return; } G.mag[i]--; }
-    if (w.ammo) G.ammo[w.ammo]--;
+    if (w.ammo && !w.noMag) { const i = G.cur; if (G.mag[i] > G.ammo[w.ammo]) G.mag[i] = G.ammo[w.ammo]; if (G.reloadT > 0) return; if (G.mag[i] <= 0) { startReload(); return; } G.mag[i]--; }
+    if (w.ammo) G.ammo[w.ammo] -= (w.cost || 1);
+    if (w.heat) { G.heat = (G.heat || 0) + w.heat.per; G.heatT = 0; if (G.heat >= 1) { G.heat = 1; G.overT = w.heat.lock; Sound.play('overheat'); fire('overheat'); msg('OVERHEAT — VENTING'); } }
     G.cd = w.cd; G.recoil = 1; Sound.play(w.snd);
     fire('shot', G.cur);                                        // 1.3.0: hosts can add their own fire sound / kick
     const aimPitch = G.pitch;   // aim with the pitch before this shot's kick
-    { const kick = [0, 0.014, 0.035, 0.007, 0.006, 0.045, 0.06][G.cur] || 0; G.pitch = Math.min(1.4, G.pitch + kick * rand(0.8, 1.2)); G.yaw += kick * rand(-0.3, 0.3); G.kickT = 1; }
+    { const kick = w.kick != null ? w.kick : [0, 0.014, 0.035, 0.007, 0.006, 0.045, 0.06][G.cur] || 0; G.pitch = Math.min(1.4, G.pitch + kick * rand(0.8, 1.2)); G.yaw += kick * rand(-0.3, 0.3); G.kickT = 1; }
     if (w.ammo === 'bullets' || w.ammo === 'shells') ejectShell(w.ammo === 'shells');
-    { const fl = weaponMeshes[G.cur].userData.flash, r = rand(0.8, 1.35); fl.rotation.z = rand(0, Math.PI); fl.scale.set(r * 1.3, r * 1.3, 2.4 * r); }
+    { const fl = weaponMeshes[vmI()].userData.flash, r = rand(0.8, 1.35) * (CAN && CAN[modeI()].id !== 'pulse' ? 0.6 : 1); fl.rotation.z = rand(0, Math.PI); fl.scale.set(r * 1.3, r * 1.3, 2.4 * r);
+      if (CAN && fl.material && fl.material.color) { if (fl.userData.c0 == null) fl.userData.c0 = fl.material.color.getHex(); fl.material.color.setHex(CAN[modeI()].id === 'pulse' ? fl.userData.c0 : CAN[modeI()].color); }   // 1.5.0: the muzzle ring takes the mode colour (and is smaller off Pulse), never a white hoop
+    }
     const eyeZ = G.pz + EYE;
-    if (!w.melee) { wMuzzle.intensity = 0.45; weaponMeshes[G.cur].userData.flash.visible = true; makeNoise(10); }
-    wMuzzle.color.setHex(opts.ringShots && G.cur === 1 ? 0x4fe8ff : 0xffc070);   // ring cannon lights its barrel cyan
+    if (!w.melee) { wMuzzle.intensity = 0.45; weaponMeshes[vmI()].userData.flash.visible = true; makeNoise(10); }
+    wMuzzle.color.setHex(CAN ? CAN[modeI()].color : opts.ringShots && G.cur === 1 ? 0x4fe8ff : 0xffc070);   // ring cannon lights its barrel cyan (1.5.0: each mode its own colour)
     if (!w.melee) {                                              // 1.6.1: the shot also flashes the room in front of you
-      const ringGun = opts.ringShots && G.cur === 1;
-      G.muzzle.color.setHex(ringGun ? 0x4fe8ff : 0xffb060); G.muzzle.distance = ringGun ? 4.2 : 3.2;
+      const ringGun = opts.ringShots && (G.cur === 1 || !!CAN);
+      G.muzzle.color.setHex(CAN ? CAN[modeI()].color : ringGun ? 0x4fe8ff : 0xffb060); G.muzzle.distance = ringGun ? 4.2 : 3.2;
       G.muzzle.intensity = ringGun ? 2.4 : 1.4;
       if (ringGun) wMuzzle.intensity = 0.9;                      // and lights the cannon itself brighter
     }
     const cyaw = Math.cos(G.yaw), syaw = Math.sin(G.yaw);
+    if (w.emp) { G.empT = w.emp.charge || 0.3; G.empSpec = w.emp; return; }   // 1.5.0: EMP charges for a beat, then blasts (empBlast)
     if (w.melee) {
       let best = null, bd = w.range;
       G.enemies.forEach(e => { if (e.state === 'dead') return; const dx = e.x - G.px, dy = e.y - G.py, d = Math.hypot(dx, dy); if (d < bd + e.def.r && (dx * cyaw + dy * syaw) / d > 0.6) { best = e; bd = d; } });
@@ -2960,7 +3026,7 @@ function play(container, project, opts) {
       G.enemies.forEach(e => { if (e.state === 'dead') return; const base = e.z + (e.def.hover || 0) - (e.def.hover ? 0.22 : 0) + liftOf(e.def); if (test(e, e.def.r, base, base + (e.def.hover ? 0.44 : e.def.h))) best = e; });
       G.props.forEach(p => { if (!p.dead && p.r > 0 && test(p, p.r, p.z, p.z + 1)) best = p; });
       const hx = G.px + dx * bt, hy = G.py + dy * bt, hz = eyeZ + tp * bt;
-      if (best && best.def) { damageEnemy(best, w.dmg, true); anyHit = true; sparks(hx, hz, hy, 5, 0xff5a2a); }
+      if (best && best.def) { const am = w.armorMul && armoured(best) ? w.armorMul : 1; damageEnemy(best, w.dmg * am, true); anyHit = true; sparks(hx, hz, hy, am > 1 ? 9 : 5, am > 1 ? 0xffd25a : 0xff5a2a); }
       else if (best) { if (best.hp) damageProp(best, w.dmg); sparks(hx, hz, hy, 4, 0xffd080); }
       else { sparks(hx - dx * 0.02, clamp(hz, 0.02, G.L.props.wallH), hy - dy * 0.02, 6, 0xffd080); smoke(hx - dx * 0.05, hz, hy - dy * 0.05, 2); }
     }
@@ -3002,19 +3068,105 @@ function play(container, project, opts) {
       window.__mpRemoteShots.push({ x, y, z, yaw, weapon: shot.weapon, id: shot.id });
     } catch (e) { /* ignore */ }
   }
+  // 1.5.0: EMP: a cone blast in front of the cannon. Machines (drones, lightning soldiers, turrets) are stunned and take real damage;
+  // flesh barely notices. opts.cannon.emp maps an enemy id to 0..1 (default: drones / turrets 1, anything else 0.15).
+  const empK = e => { const m = (opts.cannon && opts.cannon.emp) || {}; if (m[e.sub] != null) return m[e.sub]; return e.def.hover || !e.def.speed ? 1 : 0.15; };
+  const armoured = e => { const m = (opts.cannon && opts.cannon.armor) || {}; return !!(m[e.sub] != null ? m[e.sub] : e.def.hp >= 150); };
+  function empBlast(sp) {
+    if (!G || !sp) return;
+    const cy = Math.cos(G.yaw), sy = Math.sin(G.yaw), ez = G.pz + EYE - 0.2, cc = Math.cos(sp.cone);
+    Sound.play('empfire'); G.recoil = 1; G.shake = Math.max(G.shake, 0.35); fire('emp', { x: G.px, y: G.py });
+    shockRing(G.px + cy * 0.9, G.py + sy * 0.9, ez, sp.range * 0.9, 0x6a4cff, 0.42, true);
+    G.fxLight.position.set(G.px + cy * 1.5, ez + 0.2, G.py + sy * 1.5); G.fxLight.color.setHex(0x9a84ff); G.fxLight.intensity = 3; G.fxLight.distance = 9; G.fxTravelOn = false;
+    for (let k = 1; k < 7; k++) { const a = G.yaw + rand(-sp.cone, sp.cone), d = k * sp.range / 7; sparks(G.px + Math.cos(a) * d, ez + rand(-0.3, 0.4), G.py + Math.sin(a) * d, 3, 0xc6b8ff); }
+    let n = 0;
+    G.enemies.forEach(e => {
+      if (e.state === 'dead') return; const dx = e.x - G.px, dy = e.y - G.py, d = Math.hypot(dx, dy);
+      if (d > sp.range || (d > 1.2 && (dx * cy + dy * sy) / d < cc) || !los(G.px, G.py, e.x, e.y)) return;
+      const k = empK(e); damageEnemy(e, sp.dmg * k + 3, true);
+      sparks(e.x, e.z + (e.def.hover || 0) + liftOf(e.def) + e.def.h * 0.6, e.y, 16, 0xc6b8ff);
+      if (k >= 0.5 && !e.def.boss && e.hp > 0) { e.stunT = sp.stun * k; if (e.state === 'attack' || e.state === 'idle') e.state = 'chase'; e.bl = undefined; n++; }
+    });
+    G.props.forEach(p => { if (!p.dead && p.hp && Math.hypot(p.x - G.px, p.y - G.py) < sp.range * 0.6) damageProp(p, 20); });
+    if (n) fire('stun', { n });
+  }
+  // 1.5.0 tactics (opts.tactics, Pro): soldiers take cover after firing and peek out, pair up to flank, lob a grenade at a
+  // player who camps, fall back when badly hurt and shout call-outs; drones strafe; heavy hits stagger. All scaled by difficulty.
+  const TAC = opts.tactics ? Object.assign({ cover: [0.2, 0.35, 0.5], camp: [9, 6, 4.5], nadeCd: [16, 10, 7], nadeDmg: 32, retreat: 0.3, barkGap: 3.2 }, opts.tactics === true ? {} : opts.tactics) : null;
+  const dIx = () => (S.difficulty === 'easy' ? 0 : S.difficulty === 'hard' ? 2 : 1);
+  const isSoldier = e => !!(TAC && e.def && !e.def.boss && !e.def.hover && e.def.speed > 0 && e.sub !== 'titan');
+  const BARKS = { cover: ['COVER!', 'MOVING TO COVER', 'GET DOWN!'], flank: ['FLANK HIM!', 'GO WIDE — I GOT HIS FRONT', 'PINCH HIM!'], nade: ['GRENADE OUT!', 'FRAG OUT!', 'SMOKE HIM OUT!'], retreat: ['FALL BACK!', "I'M HIT — FALLING BACK", 'NEED A MEDIC!'], spot: ['CONTACT!', 'THERE HE IS!', 'TARGET SIGHTED'], peek: ['WHERE IS HE?', 'CHECK THE CORNER'] };
+  function bark(e, kind) {
+    if (!TAC || !G || (G.barkT || 0) > G.time) return;
+    if (Math.hypot(e.x - G.px, e.y - G.py) > 15) return;
+    const L = BARKS[kind]; if (!L) return; G.barkT = G.time + TAC.barkGap; G.lastBark = { kind, sub: e.sub, t: G.time };
+    fire('bark', { kind, text: L[(Math.random() * L.length) | 0], sub: e.sub, x: e.x, y: e.y });
+  }
+  function pairFlank(e) {
+    if (!isSoldier(e) || e.paired) return;
+    let best = null, bd = 7;
+    for (const o of G.enemies) { if (o === e || o.paired || !isSoldier(o) || o.state === 'dead') continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } }
+    if (!best || Math.random() > 0.35 + 0.25 * dIx()) return;
+    const side = Math.random() < 0.5 ? 1 : -1; e.flank = side; best.flank = -side; e.paired = best.paired = true; e.buddy = best; best.buddy = e;
+    if (best.state === 'idle') best.alertT = rand(0.2, 0.5);
+    bark(e, 'flank');
+  }
+  function enemyNade(e) {                                         // a lobbed frag that lands where you stand (≈1 s flight, 1.5 s on the floor to run)
+    const ox = e.x, oy = e.y, oz = e.z + e.def.h * 0.8 + liftOf(e.def), T = 1.0, tx = G.px + G.vx * 0.3, ty = G.py + G.vy * 0.3;
+    const vx = (tx - ox) / T, vy = (ty - oy) / T, vz = (G.pz + 0.06 - oz + 0.5 * GRAV * T * T) / T;
+    const gr = spawnGrenade('enemy', ox, oy, oz, vx, vy, vz); gr.dmg = TAC.nadeDmg * diff().dmg;
+    Sound.play('wrench', distVol(ox, oy) * 0.7); bark(e, 'nade'); G.lastNade = { sub: e.sub, t: G.time };
+  }
+  function updateTactics(dt) {                                    // once per frame: is the player camping?
+    if (!TAC || !G) return;
+    if (!G.campA || Math.hypot(G.px - G.campA.x, G.py - G.campA.y) > 1.6) { G.campA = { x: G.px, y: G.py }; G.campT = 0; } else G.campT = (G.campT || 0) + dt;
+    G.eNadeCd = Math.max(0, (G.eNadeCd || 0) - dt);
+    if (G.campT > TAC.camp[dIx()] && G.eNadeCd <= 0 && G.graceT <= 0) {
+      let best = null, bd = 11.5;
+      for (const e of G.enemies) { if (e.state === 'dead' || !isSoldier(e) || e.stunT > 0 || e.state === 'idle') continue; const d = Math.hypot(e.x - G.px, e.y - G.py); if (d > 3.2 && d < bd && los(e.x, e.y, G.px, G.py)) { bd = d; best = e; } }
+      if (best) { enemyNade(best); G.eNadeCd = TAC.nadeCd[dIx()]; G.campT = 0; }
+    }
+  }
+  // 1.5.0 mid-chapter checkpoints (opts.checkpoints): saved at 40% and 75% of the chapter's kills and when you meet the boss.
+  // Dying offers "Retry from checkpoint": the chapter reloads with the fallen still down, pickups still taken, your keys,
+  // ammo and score as they were, and at least 50 health. Restarting the chapter clears it.
+  let CP = null;
+  function saveCp(why) {
+    CP = { index: G.index, why, px: G.px, py: G.py, pz: G.pz, yaw: G.yaw, hp: Math.max(G.hp, 50), armor: G.armor, ammo: Object.assign({}, G.ammo), nades: G.nades, owned: G.owned.slice(), cur: G.cur,
+      keys: Object.assign({}, G.keys), dead: G.enemies.map((e, i) => (e.state === 'dead' ? i : -1)).filter(i => i >= 0), taken: G.pickups.map((p, i) => (p.taken && !p.reward ? i : -1)).filter(i => i >= 0),
+      points: G.points || 0, kills: G.kills, items: G.items, secrets: G.secrets, time: G.time, mag: G.mag.slice(), cpK: G.cpK || 0, n: (CP && CP.index === G.index ? CP.n : 0) + 1 };
+    msg(why === 'boss' ? 'CHECKPOINT — BOSS' : 'CHECKPOINT'); Sound.play('pickup'); fire('checkpoint', { n: CP.n, why });
+  }
+  function cpCheck() {
+    if (!opts.checkpoints || !G || state !== 'playing' || G.hp <= 0 || opts.multiplayer) return;
+    const marks = (opts.checkpoints && opts.checkpoints.at) || [0.4, 0.75], tot = G.totalEnemies || 0; G.cpK = G.cpK || 0;
+    if (G.cpK < marks.length && tot >= 5 && G.kills >= Math.ceil(tot * marks[G.cpK]) && G.kills < tot) { G.cpK++; saveCp('kills'); return; }
+    if (!G.cpBoss && !(CP && CP.index === G.index && CP.why === 'boss')) { const b = G.enemies.find(e => e.def && e.def.boss && e.state !== 'dead'); if (b && b.state !== 'seated' && b.state !== 'idle') { G.cpBoss = true; saveCp('boss'); } }   // the boss wakes: save before the fight
+  }
+  function loadCp() {
+    const c = CP; if (!c) return false;
+    loadLevel(c.index, c.index > 0);
+    Object.assign(G, { px: c.px, py: c.py, pz: c.pz, yaw: c.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: c.hp, armor: c.armor, ammo: Object.assign({}, c.ammo), nades: c.nades, owned: c.owned.slice(), cur: c.cur,
+      keys: Object.assign({}, c.keys), points: c.points, kills: c.kills, items: c.items, secrets: c.secrets, time: c.time, mag: c.mag.slice(), cpK: c.cpK, heat: 0, overT: 0, empT: 0 });
+    c.dead.forEach(i => { const e = G.enemies[i]; if (!e) return; e.state = 'dead'; e.hp = 0; e.deadT = 99; e.mesh.visible = false; if (e.shadow) e.shadow.visible = false; });
+    c.taken.forEach(i => { const p = G.pickups[i]; if (p) { p.taken = true; p.mesh.visible = false; } });
+    G.graceT = Math.max(G.graceT || 0, 2); G.fromCp = c.n; fire('checkpoint_load', { n: c.n, why: c.why });
+    return true;
+  }
   function makeNoise(r) { G.enemies.forEach(e => { if (e.state === 'idle') { const d = Math.hypot(e.x - G.px, e.y - G.py); if (d < r * 0.6 || (d < r && los(e.x, e.y, G.px, G.py))) alert(e); } }); }
   function alert(e) {
     if (e.state !== 'idle') return; e.state = 'chase'; e.cd = rand(0.4, 1.0) * diff().react; Sound.play('alert', distVol(e.x, e.y) * 0.8);
+    if (TAC) { pairFlank(e); bark(e, 'spot'); }
     // radio call-out: idle allies that can see or hear this one join the fight
     G.enemies.forEach(o => { if (o !== e && o.state === 'idle') { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < 4 || (d < 9 && los(o.x, o.y, e.x, e.y))) { o.alertT = rand(0.2, 0.7); } } });
   }
   // Cover: a nearby open cell the enemy can walk to in a straight line but the player can't see.
-  function findCover(e) {
-    const cx = Math.floor(e.x), cy = Math.floor(e.y); let best = null, bd = 1e9;
-    for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) {
+  function findCover(e, R) {
+    const cx = Math.floor(e.x), cy = Math.floor(e.y), Rc = Math.ceil(R || 4), Rm = (R || 4) + 0.5; let best = null, bd = 1e9;
+    for (let y = cy - Rc; y <= cy + Rc; y++) for (let x = cx - Rc; x <= cx + Rc; x++) {
       if (x < 1 || y < 1 || x >= G.W - 1 || y >= G.H - 1 || cellIsSolidStatic(G.L, x, y) || G.doors.get(y * G.W + x)) continue;
       const px = x + 0.5, py = y + 0.5, d = Math.hypot(px - e.x, py - e.y);
-      if (d < 1 || d > 4.5 || d >= bd || !los(e.x, e.y, px, py)) continue;
+      if (d < 1 || d > Rm || d >= bd || !los(e.x, e.y, px, py)) continue;
       // must be properly hidden: from the spot itself and a body-width around it (not just a pixel-perfect corner)
       if ([[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(o => los(px + o[0], py + o[1], G.px, G.py))) continue;
       if (Math.abs(groundAt(px, py, 0.1) - e.z) > 0.2) continue;
@@ -3030,6 +3182,9 @@ function play(container, project, opts) {
     if (e.state === 'stagger' && e.def.exposedMul) dmg *= e.def.exposedMul;   // 1.4.0: the weak-point window
     e.hp -= dmg; e.flashT = 0.1; e.hurtT = (e.hurtT || 0) + dmg;
     if (animOf(e)) e.flinchT = 1;                                // 1.3.2: gunners jolt back when hit (1.3.3: every animated enemy)
+    if (TAC && byPlayer && !e.def.boss && e.hp > 0 && e.def.speed > 0 && dmg >= Math.max(30, (e.maxHp || e.def.hp) * 0.28) && e.state !== 'pain') {   // 1.5.0: a heavy hit staggers (knocked back a step, attack cancelled)
+      const kx = e.x - G.px, ky = e.y - G.py, kl = Math.hypot(kx, ky) || 1; e.state = 'pain'; e.t = 0.42; e.kbT = 0.2; e.kbX = kx / kl * 1.6; e.kbY = ky / kl * 1.6; e.bl = undefined; e.cd = Math.max(e.cd, 0.5); e.staggers = (e.staggers || 0) + 1;
+    }
     if (byPlayer && (e.def.bossMusic || e.def.boss)) meetBoss(e);   // 1.3.2: shooting a boss counts as meeting it
     // 1.3.0: hosts hear about the player's hits (hitmarkers, kill streaks); the engine itself doesn't use it
     if (byPlayer) fire('hit', { sub: e.sub, x: e.x, y: e.y, z: e.z + liftOf(e.def) + (e.def.hover || 0) + (e.def.hover ? 0 : e.def.h * 0.6), dmg, kill: e.hp <= 0, boss: !!(e.def && e.def.boss), floor: e.z });
@@ -3054,7 +3209,12 @@ function play(container, project, opts) {
       if (e.sub === 'titan') explode(e.x, e.y, e.z + 0.8, 0, 2.5, 'enemy');
       if (e.mesh.userData.glow) e.mesh.userData.glow.color.set(0x222222);
       fire('kill', e.sub);
-      if (PK) { addPoints(Math.round(e.def.score || 100), e.def.boss ? 'Boss down' : 'Kill', e.x, e.y, e.z + e.def.h * 0.8); dropLoot(e); }   // 1.3.3: points by tier + Pack drops
+      if (PK) { addPoints(Math.round(e.def.score || 100), e.def.boss ? 'Boss down' : 'Kill', e.x, e.y, e.z + e.def.h * 0.8); dropLoot(e); }
+      if (CAN && !opts.multiplayer) {                              // 1.5.0: the fallen feed the cannon's modes (machines drop EMP cells)
+        const r = Math.random(), big = e.def.boss || e.def.bossMusic;
+        const sub = big ? 'c_rockets' : (e.def.hover || !e.def.speed) ? (r < 0.3 ? 'c_cells' : null) : r < 0.2 ? 'ammo_bullets' : r < 0.27 ? 'c_rockets' : r < 0.31 ? 'c_cells' : null;
+        if (sub) spawnLoot(sub, e.x, e.y, e.z);
+      }   // 1.3.3: points by tier + Pack drops
       if (G.kills === G.totalEnemies && G.totalEnemies > 0) {
         if (e.def && e.def.boss) { msg('THE MINOTAUR FALLS — the shrine is quiet'); fire('boss_die', e); }
         else msg('AREA CLEAR — all hostiles down');
@@ -3183,7 +3343,7 @@ function play(container, project, opts) {
     if (state !== 'playing') return;
     G.lastHurt = G.time;                                         // 1.3.3: regen waits this long after the last hit
     if (G.armor > 0) { const absorb = Math.min(G.armor, dmg * 0.4); G.armor -= absorb; dmg -= absorb; }
-    G.hp -= dmg; G.dmgFlash = Math.min(1, G.dmgFlash + 0.35 + dmg / 60); Sound.play('hurt');
+    G.hp -= dmg; G.dmgFlash = Math.min(1, G.dmgFlash + 0.2 + dmg / 90);   /* 1.5.0: a lighter flash so the scene stays readable */ Sound.play('hurt');
     fire('hurt', { dmg, fromX, fromY });                        // 1.3.0: hosts can show where the hit came from
     if (G.hp <= 0) { G.hp = 0; playerDie(); }
   }
@@ -3192,13 +3352,25 @@ function play(container, project, opts) {
   function explode(x, y, z, dmg, rad, owner, src) {
     Sound.play('explode', distVol(x, y));
     const big = rad >= 1.7;
-    sparks(x, z, y, big ? 90 : 60, 0xff9030); smoke(x, z, y, 10);
+    const FX = opts.fx15 !== false;
+    sparks(x, z, y, FX ? (big ? 40 : 28) : (big ? 90 : 60), 0xff9030); smoke(x, z, y, 10);
     G.fxLight.position.set(x, z + 0.25, y); G.fxLight.intensity = big ? 7 : 4; G.fxLight.distance = Math.max(7, rad * 4.5);
     G.fxLight.color.setHex(0xff8a30); G.fxTravelOn = false;   // 1.6.1: explosions are always warm and take the light back from the travel glow
     fireball(false, x, z, y, rad); fireball(true, x, z + 0.05, y, rad * 0.45);
+    if (opts.fx15 !== false) {                                   // 1.5.0: fire sprite, floor shockwave, debris, a white-hot first flash
+      fireSprite(x, y, z, rad); const fz = fhAt(Math.floor(x), Math.floor(y));
+      shockRing(x, y, Math.min(z, fz + 0.06), rad * 1.9, 0xff7a2a, 0.7, false); shockRing(x, y, z, rad * (z - fz > 0.25 ? 1.4 : 1.1), 0xff5a1a, 0.45, true);   // plus a camera-facing ring: the blast wave reads from any angle
+      debris(x, y, z, big ? 10 : 6, rad); G.fxLight.intensity = big ? 3.5 : 2.4; G.fxLight.color.setHex(0xff6a28);   // warm, capped: lights the room, never bleaches it
+      for (let i = 0; i < (big ? 18 : 10); i++) { const a = rand(0, 6.283), sp = rand(2, 5); addParticle(x, z + 0.1, y, Math.cos(a) * sp, rand(1, 4), Math.sin(a) * sp, rand(0.6, 1.2), new THREE.Color(0xff8a2a), 6); }
+    }
     // Rolling fire, then a slow column of dark smoke that hangs in the air.
+    if (FX) {                                                    // 1.5.0: fewer, deeper fire puffs (additive layers stacked to white) and thick dark smoke
+      for (let i = 0; i < 8; i++) { const a = rand(0, 6.283), sp = rand(0.6, 2.2) * rad / 2; addPuff(x, z + rand(0, 0.3), y, Math.cos(a) * sp, rand(0.2, 1.4), Math.sin(a) * sp, rand(0.35, 0.6), 0.4 * rad, 1.1 * rad, 1, rand(0.2, 0.3), 0.04, 0.4, 2.8, 0, true); }
+      for (let i = 0; i < 20; i++) { const a = rand(0, 6.283), sp = rand(0.2, 1.1) * rad / 2; addPuff(x + rand(-.2, .2), z + rand(0, 0.4), y + rand(-.2, .2), Math.cos(a) * sp, rand(0.25, 0.9), Math.sin(a) * sp, rand(3, 4.8), 0.45 * rad, 2 * rad, 0.06, 0.055, 0.05, 0.85, 1.4, 0.18, false); }
+    } else {
     for (let i = 0; i < 12; i++) { const a = rand(0, 6.283), sp = rand(0.6, 2.2) * rad / 2; addPuff(x, z + rand(0, 0.3), y, Math.cos(a) * sp, rand(0.2, 1.4), Math.sin(a) * sp, rand(0.35, 0.65), 0.45 * rad, 1.25 * rad, 1, rand(0.45, 0.7), 0.15, 0.95, 2.8, 0, true); }
     for (let i = 0; i < 16; i++) { const a = rand(0, 6.283), sp = rand(0.2, 1.1) * rad / 2; addPuff(x + rand(-.2, .2), z + rand(0, 0.4), y + rand(-.2, .2), Math.cos(a) * sp, rand(0.25, 0.9), Math.sin(a) * sp, rand(2.6, 4.2), 0.4 * rad, 1.9 * rad, 0.11, 0.1, 0.09, 0.7, 1.4, 0.18, false); }
+    }
     scorch(x, y, z, rad);
     { const pd = Math.hypot(G.px - x, G.py - y), reach = rad * 3.5; if (pd < reach) G.shake = Math.max(G.shake, (1 - pd / reach) * Math.min(1.2, rad / 1.8)); }
     G.fxBooms.push({ x, y, z, t: G.time, owner, src: src || "" }); if (G.fxBooms.length > 12) G.fxBooms.shift();
@@ -3727,8 +3899,10 @@ function play(container, project, opts) {
     const ring = (!!opts.ringShots && owner === 'player' && kind === 'pulse') || kind === 'redring';   // Pro's cyan rings, or a trooper's crimson ring
     if (ring && !ringGeo) ringGeo = new THREE.TorusGeometry(0.07, 0.014, 6, 18);  // made once, reused by every ring
     const color = kind === 'redring' ? 0xff2436 : ring ? 0x4fe8ff : kind === 'plasma' ? 0x7cff4f : kind === 'bullet' ? 0xffc23a : kind === 'pulse' ? 0x38bdf8 : kind === 'rocket' ? 0xffa040 : kind === 'palm' ? 0xffcc55 : 0xff3b1f;
-    const pm = projMats(color), mesh = new THREE.Mesh(ring ? ringGeo : projGeo, pm.core);
-    const baseScale = kind === 'bullet' ? 0.8 : kind === 'rocket' ? 1.6 : kind === 'palm' ? 2.1 : kind === 'plasma' ? 1.3 : kind === 'pulse' ? 1.15 : 1.1;
+    const fxR = kind === 'rocket' && opts.fx15 !== false;   // 1.5.0: a deep orange rocket head (the pale one bloomed to a white ball)
+    const pm = projMats(fxR ? 0xff5a14 : color); if (fxR) { pm.core.opacity = 0.7; pm.halo.opacity = 0.14; }
+    const mesh = new THREE.Mesh(ring ? ringGeo : projGeo, pm.core);
+    const baseScale = kind === 'bullet' ? 0.8 : kind === 'rocket' ? (fxR ? 1.1 : 1.6) : kind === 'palm' ? 2.1 : kind === 'plasma' ? 1.3 : kind === 'pulse' ? 1.15 : 1.1;
     mesh.userData.baseScale = baseScale;
     mesh.scale.setScalar(baseScale);
     const halo = new THREE.Mesh(ring ? ringGeo : projGeo, pm.halo); halo.scale.setScalar(ring ? 1.35 : kind === 'pulse' ? 1.7 : 2.6); mesh.add(halo);
@@ -3790,12 +3964,13 @@ function play(container, project, opts) {
     while (p.emit >= step) {
       p.emit -= step; const f = 1 - p.emit / (sp * dt || 1);
       const ex = last.x + (vis.x - last.x) * f, ey = last.y + (vis.y - last.y) * f, ez = last.z + (vis.z - last.z) * f;
-      { const c = rand(0.36, 0.5); addPuff(ex, ez, ey, rand(-0.06, 0.06), rand(0.02, 0.12), rand(-0.06, 0.06), rand(3.0, 4.2), 0.12, law ? 0.9 : 0.75, c, c * 0.97, c * 0.92, 0.58, 0.9, 0.05, false); }
+      { const c = opts.fx15 !== false ? rand(0.16, 0.24) : rand(0.36, 0.5); addPuff(ex, ez, ey, rand(-0.06, 0.06), rand(0.02, 0.12), rand(-0.06, 0.06), rand(3.0, 4.2), 0.12, law ? 0.9 : 0.75, c, c * 0.97, c * 0.92, 0.58, 0.9, 0.05, false); }
     }
     // flame glow at the nozzle
-    addPuff(vis.x - dx * 0.12, vis.z - dz * 0.12, vis.y - dy * 0.12, 0, 0, 0, 0.09, law ? 0.34 : 0.26, 0.08, 1, 0.62, 0.2, 1, 0, 0, true);
+    if (opts.fx15 !== false) addPuff(vis.x - dx * 0.12, vis.z - dz * 0.12, vis.y - dy * 0.12, 0, 0, 0, 0.09, law ? 0.26 : 0.2, 0.06, 1, 0.38, 0.08, 0.6, 0, 0, true);   // 1.5.0: a smaller orange nozzle flame, not a white ball
+    else addPuff(vis.x - dx * 0.12, vis.z - dz * 0.12, vis.y - dy * 0.12, 0, 0, 0, 0.09, law ? 0.34 : 0.26, 0.08, 1, 0.62, 0.2, 1, 0, 0, true);
     if (Math.random() < 0.35) sparks(vis.x - dx * 0.15, vis.z - dz * 0.15, vis.y - dy * 0.15, 1, 0xffa040);
-    if (p.mesh.children[0]) p.mesh.children[0].scale.setScalar((law ? 3.4 : 2.8) * (0.85 + Math.random() * 0.3));
+    if (p.mesh.children[0]) p.mesh.children[0].scale.setScalar((law ? 3.4 : 2.8) * (opts.fx15 !== false ? 0.6 : 1) * (0.85 + Math.random() * 0.3));
     p.vis = vis; p.last = vis;
   }
   /* ---------- 1.3.0: soft smoke / fire puffs (one draw call, sized points) ---------- */
@@ -3904,12 +4079,61 @@ function play(container, project, opts) {
   function fireball(core, x, z, y, rad) {
     const F = fxShared(); let f = G.fbPool.find(f => !f.on && f.core === core);
     if (!f && G.fbPool.filter(f => f.core === core).length < FB_MAX) {
-      const m = new THREE.Mesh(core ? F.coreGeo : F.fbGeo, new THREE.MeshBasicMaterial(Object.assign({ color: core ? 0xfff0c0 : 0xffa040, opacity: 1 }, F.add)));
+      const m = new THREE.Mesh(core ? F.coreGeo : F.fbGeo, new THREE.MeshBasicMaterial(Object.assign({ color: opts.fx15 !== false ? (core ? 0xff5a12 : 0xa8280a) : (core ? 0xfff0c0 : 0xffa040), opacity: 1 }, F.add)));
       m.visible = false; G.scene.add(m); f = { mesh: m, core, on: false, t: 0, rad: 1, t0: 0 }; G.fbPool.push(f);
     }
     if (!f) f = G.fbPool.filter(f => f.core === core).sort((a, b) => a.t0 - b.t0)[0];
     f.on = true; f.t = 0; f.rad = rad; f.t0 = G.time; f.mesh.visible = true; f.mesh.position.set(x, z, y); f.mesh.scale.setScalar(1);
-    f.mesh.material.opacity = core ? 1 : 0.9;
+    f.mesh.material.opacity = opts.fx15 !== false ? (core ? 0.4 : 0.35) : (core ? 1 : 0.9);
+  }
+  // 1.5.0 effects: expanding shockwave ring, tumbling debris chunks and a fire sprite (all pooled; procedural textures, no downloads).
+  const RING_GEO = new THREE.RingGeometry(0.62, 1, 48), CHUNK_GEO = new THREE.BoxGeometry(1, 1, 1);
+  function shockRing(x, y, z, rad, color, dur, vertical) {
+    G.rings = G.rings || []; let r = G.rings.find(q => !q.on);
+    if (!r) { if (G.rings.length >= 8) r = G.rings.slice().sort((a, b) => a.t0 - b.t0)[0]; else { const m = new THREE.Mesh(RING_GEO, new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); G.scene.add(m); r = { mesh: m }; G.rings.push(r); } }
+    r.on = true; r.t = 0; r.t0 = G.time; r.dur = dur; r.rad = rad; r.mesh.visible = true; r.mesh.material.color.setHex(color); r.mesh.position.set(x, z, y);
+    if (vertical) r.mesh.rotation.set(0, Math.PI / 2 - G.yaw, 0); else r.mesh.rotation.set(-Math.PI / 2, 0, 0);
+    r.mesh.scale.setScalar(0.1);
+  }
+  function debris(x, y, z, n, rad) {
+    G.debris = G.debris || [];
+    if (!G.debrisMat) G.debrisMat = [new THREE.MeshBasicMaterial({ color: 0x15120f, fog: true }), new THREE.MeshBasicMaterial({ color: 0x221c17, fog: true }), new THREE.MeshBasicMaterial({ color: 0x7a2a0c, fog: true })];   // unlit: never flare white in the blast light
+    for (let i = 0; i < n; i++) {
+      let d = G.debris.find(q => !q.on);
+      if (!d) { if (G.debris.length >= 36) d = G.debris.slice().sort((a, b) => a.t0 - b.t0)[0]; else { const m = new THREE.Mesh(CHUNK_GEO, G.debrisMat[i % 3]); G.scene.add(m); d = { mesh: m }; G.debris.push(d); } }
+      const a = rand(0, 6.283), sp = rand(1.5, 4.2) * Math.min(1.4, rad / 1.6), sz = rand(0.018, 0.05);
+      Object.assign(d, { on: true, t0: G.time, life: rand(1.6, 2.6), x, y, z: z + 0.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(2.2, 5), rx: rand(-12, 12), ry: rand(-12, 12), sz, hot: i % 3 === 2 });
+      d.mesh.visible = true; d.mesh.scale.set(sz, sz * rand(0.5, 1), sz * rand(0.7, 1.6));
+    }
+  }
+  let _fireTex = null;
+  function fireTex() {
+    if (_fireTex) return _fireTex;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    for (let i = 0; i < 70; i++) { const a = rand(0, 6.283), r = Math.pow(Math.random(), 0.7) * 40, cx = 64 + Math.cos(a) * r, cy = 64 + Math.sin(a) * r, rr = rand(10, 28);
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr); const h = 1 - r / 48;
+      g.addColorStop(0, `rgba(255,${(110 + 70 * h) | 0},${(30 * h) | 0},${(0.3 + 0.35 * h).toFixed(2)})`); g.addColorStop(0.5, `rgba(220,${(50 + 50 * h) | 0},10,${(0.2 * h + 0.06).toFixed(2)})`); g.addColorStop(1, 'rgba(90,10,0,0)');   // orange core, red edge: never white
+      x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+    _fireTex = new THREE.CanvasTexture(c); return _fireTex;
+  }
+  function fireSprite(x, y, z, rad) {
+    G.fsp = G.fsp || []; let f = G.fsp.find(q => !q.on);
+    if (!f) { if (G.fsp.length >= 6) f = G.fsp.slice().sort((a, b) => a.t0 - b.t0)[0]; else { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); G.scene.add(sp); f = { sp }; G.fsp.push(f); } }
+    f.on = true; f.t = 0; f.t0 = G.time; f.rad = rad; f.sp.visible = true; f.sp.position.set(x, z + 0.15, y); f.sp.material.rotation = rand(0, 6.283); f.sp.scale.setScalar(rad * 0.6);
+  }
+  function updateFx15(dt) {
+    if (G.rings) for (const r of G.rings) if (r.on) { r.t += dt; const k = r.t / r.dur; if (k >= 1) { r.on = false; r.mesh.visible = false; continue; } const e = 1 - Math.pow(1 - k, 3); r.mesh.scale.setScalar(r.rad * (0.2 + 0.8 * e)); r.mesh.material.opacity = (1 - k) * (1 - k) * 0.6; }
+    if (G.fsp) for (const f of G.fsp) if (f.on) { f.t += dt; const k = f.t / 0.55; if (k >= 1) { f.on = false; f.sp.visible = false; continue; } f.sp.scale.setScalar(f.rad * (0.6 + 1.5 * (1 - Math.pow(1 - k, 2)))); f.sp.material.opacity = 0.45 * (1 - k * k); f.sp.position.y += dt * 0.5; }
+    if (G.debris) for (const d of G.debris) if (d.on) {
+      const age = G.time - d.t0; if (age > d.life) { d.on = false; d.mesh.visible = false; continue; }
+      d.vz -= 9.8 * dt; let nx = d.x + d.vx * dt, ny = d.y + d.vy * dt;
+      if (solid(Math.floor(nx), Math.floor(d.y))) { d.vx *= -0.4; nx = d.x; } if (solid(Math.floor(d.x), Math.floor(ny))) { d.vy *= -0.4; ny = d.y; }
+      d.x = nx; d.y = ny; d.z += d.vz * dt; const gz = fhAt(Math.floor(d.x), Math.floor(d.y)) + d.sz * 0.5;
+      if (d.z < gz) { d.z = gz; if (d.vz < -1) { d.vz *= -0.35; d.vx *= 0.6; d.vy *= 0.6; d.rx *= 0.5; d.ry *= 0.5; } else { d.vz = 0; d.vx *= 0.85; d.vy *= 0.85; d.rx *= 0.8; d.ry *= 0.8; } }
+      d.mesh.position.set(d.x, d.z, d.y); d.mesh.rotation.x += d.rx * dt; d.mesh.rotation.y += d.ry * dt;
+      const fade = d.life - age < 0.4 ? (d.life - age) / 0.4 : 1; d.mesh.scale.y = d.sz * fade;
+      if (d.hot && age < 0.9 && Math.random() < dt * 14) addParticle(d.x, d.z, d.y, 0, 0.3, 0, 0.3, new THREE.Color(0xff7a20), 0);   // smouldering chunks trail embers
+    }
   }
   function updateGrenades(dt) {
     if (G.nadeCd > 0) G.nadeCd -= dt;
@@ -3940,7 +4164,7 @@ function play(container, project, opts) {
       q.led.visible = (q.fuse * (q.fuse < 1 ? 8 : 3)) % 1 > 0.5;
       if (q.fuse <= 0) {
         G.scene.remove(q.mesh); G.grenades.splice(i, 1);
-        explode(q.x, q.y, q.z + 0.1, q.owner === 'remote' ? 0 : GRENADE.dmg, GRENADE.rad, q.owner, 'g');
+        explode(q.x, q.y, q.z + 0.1, q.owner === 'remote' ? 0 : q.dmg != null ? q.dmg : GRENADE.dmg, GRENADE.rad, q.owner, 'g');
       }
     }
   }
@@ -3977,11 +4201,17 @@ function play(container, project, opts) {
     const P = G.particles, pos = P.pts.geometry.attributes.position, col = P.pts.geometry.attributes.color;
     let n = 0;
     for (let i = P.list.length - 1; i >= 0; i--) { const p = P.list[i]; p.life -= dt; if (p.life <= 0) { P.list.splice(i, 1); continue; } p.vz -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.z < 0) { p.z = 0; p.vz *= -0.3; } }
-    for (const p of P.list) { const k = p.life / p.max; pos.setXYZ(n, p.x, p.z, p.y); col.setXYZ(n, p.color.r * k, p.color.g * k, p.color.b * k); n++; }
+    const cxp = camera.position.x, cyp = camera.position.y, czp = camera.position.z;   // 1.5.0: sparks right at the lens would draw as big flat squares: hide those
+    for (const p of P.list) { const k = p.life / p.max; const ddx = p.x - cxp, ddy = p.z - cyp, ddz = p.y - czp;
+      if (ddx * ddx + ddy * ddy + ddz * ddz < 0.81 || p.color.r + p.color.g + p.color.b < 0.4) continue;   // at the lens, or dark smoke motes (invisible when additive)
+      const sp = Math.hypot(p.vx, p.vy, p.vz) || 1, L = Math.min(0.14, 0.02 + sp * 0.025) * (0.4 + 0.6 * k);   // faster = longer streak, shrinking as it dies
+      pos.setXYZ(n, p.x, p.z, p.y); col.setXYZ(n, p.color.r * k, p.color.g * k, p.color.b * k); n++;
+      pos.setXYZ(n, p.x - p.vx / sp * L, p.z - p.vz / sp * L, p.y - p.vy / sp * L); col.setXYZ(n, p.color.r * k * 0.15, p.color.g * k * 0.1, p.color.b * k * 0.05); n++; }
     P.pts.geometry.setDrawRange(0, n); pos.needsUpdate = true; col.needsUpdate = true;
     for (let i = G.fireballs.length - 1; i >= 0; i--) { const f = G.fireballs[i]; f.t += dt; f.mesh.scale.setScalar(1 + f.t * f.rad * 5); f.mesh.material.opacity = Math.max(0, 0.9 - f.t * 2.4); if (f.t > 0.4) { G.scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.material.dispose(); G.fireballs.splice(i, 1); } }
-    for (const f of G.fbPool) if (f.on) { f.t += dt; f.mesh.scale.setScalar(1 + f.t * f.rad * 5); f.mesh.material.opacity = Math.max(0, (f.core ? 1 : 0.9) - f.t * 2.4); if (f.t > 0.4) { f.on = false; f.mesh.visible = false; } }
+    for (const f of G.fbPool) if (f.on) { f.t += dt; f.mesh.scale.setScalar(1 + f.t * f.rad * 5); f.mesh.material.opacity = Math.max(0, (opts.fx15 !== false ? (f.core ? 0.4 : 0.35) : (f.core ? 1 : 0.9)) - f.t * 2.4); if (f.t > 0.4) { f.on = false; f.mesh.visible = false; } }
     G.fxLight.intensity = Math.max(0, G.fxLight.intensity - dt * 10);
+    updateFx15(dt);
     updatePuffs(dt);
     if (G.water && G.water.uniforms) G.water.uniforms.uTime.value = G.time;
   }
@@ -4258,6 +4488,16 @@ function play(container, project, opts) {
         ud.mats.forEach(mm => mm.color.lerp(new THREE.Color(0x1a1a1a), dt * 1.5));
         continue;
       }
+      if (e.stunT > 0) {                                           // 1.5.0: EMP-stunned: no moving, no shooting, sparking and flickering
+        e.stunT -= dt; e.moving = false; e.cd = Math.max(e.cd, 0.5); const fl = Math.random() < 0.5;
+        ud.mats.forEach(mm => mm.emissive.setRGB(fl ? 0.25 : 0.04, fl ? 0.2 : 0.04, fl ? 0.65 : 0.14));
+        if (ud.glbMats) ud.glbMats.forEach(mm => mm.emissive && mm.emissive.setRGB(fl ? 0.22 : 0, fl ? 0.18 : 0, fl ? 0.6 : 0.06));
+        if (Math.random() < dt * 9) sparks(e.x + rand(-0.2, 0.2), e.z + (def.hover || 0) + liftOf(def) + def.h * rand(0.3, 0.9), e.y + rand(-0.2, 0.2), 3, 0xc6b8ff);
+        if (def.hover) m.position.y = lerp(m.position.y, e.z + 0.22, Math.min(1, dt * 3));   // drones sag toward the floor
+        m.rotation.z = Math.sin(time * 37) * 0.07;
+        if (e.stunT <= 0) { e.stunT = 0; m.rotation.z = 0; if (e.state === 'attack' || e.state === 'idle') e.state = 'chase'; }
+        continue;
+      }
       const dx = G.px - e.x, dy = G.py - e.y, dist = Math.hypot(dx, dy);
       const see = dist < 18 && los(e.x, e.y, G.px, G.py);
       if (def.bossMusic && !G.bossMet && see && dist < def.range + 2) meetBoss(e);   // 1.3.2: boss spotted you -> boss music
@@ -4265,19 +4505,24 @@ function play(container, project, opts) {
       e.flashT = Math.max(0, e.flashT - dt); e.cd -= dt; e.moving = false;
       if (e.state === 'idle' && def.patrol && def.speed > 0 && G.graceT <= 0) patrolStep(e, def, dt);   // 1.3.6: guards walk a beat until they spot you
       if (e.state === 'idle') { if (G.graceT > 0) { /* 1.3.3: get-ready window: nobody notices you yet */ } else if ((dist < 2.5 + (input.run ? 2.5 : 0) && Math.hypot(G.vx, G.vy) > 1.1 && los(e.x, e.y, G.px, G.py) || dist < 1.5) || see && (dist < 6 || ((dx * Math.cos(e.ang) + dy * Math.sin(e.ang)) / dist > -0.2 && dist < 15))) alert(e); }
-      else if (e.state === 'pain') { e.t -= dt; if (e.t <= 0) e.state = 'chase'; }
+      else if (e.state === 'pain') { e.t -= dt; if (e.kbT > 0) { e.kbT -= dt; const nx = e.x + e.kbX * dt, ny = e.y + e.kbY * dt; if (!blocked(nx, e.y, e.z, def.r * 0.8, !!def.hover, e)) e.x = nx; if (!blocked(e.x, ny, e.z, def.r * 0.8, !!def.hover, e)) e.y = ny; } if (e.t <= 0) e.state = 'chase'; }
+      else if (e.state === 'retreat') {                            // 1.5.0: back away from the player (no cover nearby)
+        e.retT -= dt; const sp = def.speed * diff().speed * 1.1 * dt, ax = -dx / (dist || 1), ay = -dy / (dist || 1); e.ang = Math.atan2(dy, dx);
+        const nx = e.x + ax * sp, ny = e.y + ay * sp; let mv = false; if (!blocked(nx, e.y, e.z, def.r * 0.8, false, e)) { e.x = nx; mv = true; } if (!blocked(e.x, ny, e.z, def.r * 0.8, false, e)) { e.y = ny; mv = true; }
+        e.moving = mv; if (e.retT <= 0 || !mv) { e.state = 'chase'; e.cd = Math.min(e.cd, 0.4); }
+      }
       else if (e.state === 'cover') {   // run to cover, wait, then pop out and fight again
         e.coverT -= dt; const cx = e.cover.x - e.x, cy = e.cover.y - e.y, cl = Math.hypot(cx, cy);
         if (cl > 0.15 && def.speed > 0) { const sp = def.speed * diff().speed * 1.25 * dt, fly = !!def.hover; e.ang = Math.atan2(cy, cx);
           const nx = e.x + cx / cl * Math.min(sp, cl), ny = e.y + cy / cl * Math.min(sp, cl); if (!blocked(nx, e.y, e.z, def.r * 0.8, fly, e)) e.x = nx; if (!blocked(e.x, ny, e.z, def.r * 0.8, fly, e)) e.y = ny; e.moving = true; }
         else if (see) e.ang = Math.atan2(dy, dx);
         if (see && cl <= 0.15 && e.coverT > 0 && !e.recover) { const c = findCover(e); e.recover = true; if (c) { e.cover = c; continue; } }   // spot got flanked: one retry
-        if (e.coverT <= 0 || (see && cl <= 0.15)) { e.state = 'chase'; e.recover = false; e.cd = Math.min(e.cd, 0.3); }
+        if (e.coverT <= 0 || (see && cl <= 0.15)) { e.state = 'chase'; e.recover = false; e.cd = Math.min(e.cd, e.peek ? 0.15 : 0.3); if (e.peek && !see && Math.random() < 0.3) bark(e, 'peek'); e.peek = false; }
       }
       else if (e.state === 'attack') {
         e.t -= dt; e.ang = Math.atan2(dy, dx);
         if (opts.lively && def.speed > 0 && dist > 0.01) {        // 1.3.3: mobile enemies keep sidestepping while they wind up (never a frozen cutout)
-          const sp = def.speed * diff().speed * 0.35 * dt, px = -dy / dist * e.strafe, py = dx / dist * e.strafe, fly = !!(def.hover || def.lift);
+          const sp = def.speed * diff().speed * (TAC && def.hover ? 0.75 : 0.35) * dt, px = -dy / dist * e.strafe, py = dx / dist * e.strafe, fly = !!(def.hover || def.lift);
           let mv = false; const nx = e.x + px * sp, ny = e.y + py * sp;
           if (!blocked(nx, e.y, e.z, def.r * 0.8, fly, e)) { e.x = nx; mv = true; } if (!blocked(e.x, ny, e.z, def.r * 0.8, fly, e)) { e.y = ny; mv = true; }
           if (!mv) e.strafe = -e.strafe; e.moving = mv;
@@ -4300,10 +4545,18 @@ function play(container, project, opts) {
           if (def.burst && e.bl === undefined) e.bl = def.burst - 1;   // 1.3.6: semi-auto burst: the first shot sets the count, the rest follow after burstGap
           else if (def.burst) e.bl--;
           if (def.burst && e.bl > 0) { e.t = def.burstGap || 0.15; e.t0 = e.t; }   // stay in 'attack': aimed at you, the fire clip re-kicks each shot
-          else { e.bl = undefined; e.cd = def.cd * diff().cd * rand(0.8, 1.3); e.state = 'chase'; }
+          else { e.bl = undefined; e.cd = def.cd * diff().cd * rand(0.8, 1.3); e.state = 'chase';
+            if (TAC) G.tacShots = (G.tacShots || 0) + 1;
+            if (isSoldier(e) && Math.random() < TAC.cover[dIx()]) { const c = findCover(e, 7); if (c) { e.state = 'cover'; e.recover = false; e.cover = c; e.coverT = rand(1.1, 2.0); e.peek = true; bark(e, 'cover'); } else { e.dodgeT = 0.6; e.strafe = -e.strafe; e.strafeT = 0.9; } } }   // open ground: a quick sidestep sprint instead   // 1.5.0: shoot, then duck back out of sight and peek again
         }
       } else if (e.state === 'chase') {
         if (see) e.ang = Math.atan2(dy, dx);
+        if (e.dodgeT > 0) e.dodgeT -= dt;
+        if (isSoldier(e) && !e.retreated && e.hp < (e.maxHp || def.hp) * TAC.retreat) {   // 1.5.0: badly hurt soldiers fall back, then fight from there
+          e.retreated = true; const c = findCover(e, 8); bark(e, 'retreat');
+          if (c) { e.state = 'cover'; e.recover = true; e.cover = c; e.coverT = rand(2.2, 3.2); }
+          else { e.state = 'retreat'; e.retT = rand(1.4, 2.0); }
+        }
         // badly hurt (or just took a big hit on Hard) -> look for cover
         if (def.speed > 0 && e.sub !== 'titan' && e.hurtT > def.hp * hpMul(def) * (S.difficulty === 'hard' ? 0.25 : 0.4)) { e.hurtT = 0; const c = findCover(e); if (c) { e.state = 'cover'; e.recover = false; e.cover = c; e.coverT = rand(1.4, 2.6); } }
         e.strafeT -= dt; if (e.strafeT <= 0) { if (!e.flank) e.strafe = -e.strafe; e.strafeT = rand(0.7, 1.8); }
@@ -4312,8 +4565,8 @@ function play(container, project, opts) {
            e.aim = { x: G.px, y: G.py, z: G.pz + 0.45 }; }   // t0: windup length (gunAnim); aim: beam lock
         else if (def.speed > 0 && see && dist < def.range && e.sub !== 'titan') {
           // in range but reloading: strafe sideways (and keep a little distance) instead of standing still
-          const px = -dy / dist, py = dx / dist, back = dist < 2.5 ? -0.7 : e.flank ? (dist > 3.5 ? 0.3 : 0) : dist > def.range * 0.7 ? 0.5 : 0;
-          const mx = px * e.strafe + dx / dist * back, my = py * e.strafe + dy / dist * back, ml = Math.hypot(mx, my) || 1, sp = def.speed * diff().speed * 0.7 * dt, fly = !!def.hover;
+          const px = -dy / dist, py = dx / dist, back = dist < 2.5 ? -0.7 : e.flank ? (dist > 3.5 ? 0.3 : 0) : dist > def.range * 0.7 ? 0.5 : 0, dr = (TAC && def.hover ? 1.7 : 1) * (e.dodgeT > 0 ? 2.2 : 1);   // 1.5.0: drones strafe fast; a dodging soldier sprints sideways
+          const mx = px * e.strafe + dx / dist * back, my = py * e.strafe + dy / dist * back, ml = Math.hypot(mx, my) || 1, sp = def.speed * diff().speed * 0.7 * dr * dt, fly = !!def.hover;
           const nx = e.x + mx / ml * sp, ny = e.y + my / ml * sp; let moved = false;
           if (!blocked(nx, e.y, e.z, def.r * 0.8, fly, e)) { e.x = nx; moved = true; } if (!blocked(e.x, ny, e.z, def.r * 0.8, fly, e)) { e.y = ny; moved = true; }
           if (!moved) { e.strafe = -e.strafe; e.strafeT = 0.6; } e.moving = moved;   // blocked: flankers swap sides for a moment
@@ -4459,8 +4712,8 @@ function play(container, project, opts) {
     G.pickups.forEach(p => { if (!p.taken) { p.mesh.userData.spin.rotation.y = time * 1.8; p.mesh.userData.spin.position.y = 0.24 + Math.sin(time * 2.5 + p.x) * 0.04; } });
     G.exits.forEach(e => { const beam = e.mesh && e.mesh.userData.beam; if (beam) beam.material.opacity = exitSealed() ? 0.03 : (0.1 + Math.sin(time * 3) * 0.05); });
     // first-person weapon: bob, recoil, raise/lower when switching
-    weaponMeshes.forEach((m, i) => { m.visible = i === G.cur && state !== 'dead'; });
-    const wm = weaponMeshes[G.cur];
+    weaponMeshes.forEach((m, i) => { m.visible = i === vmI() && state !== 'dead'; });
+    const wm = weaponMeshes[vmI()];
     // weapon sway: the gun lags slightly behind where you look, then settles (feels heavy)
     if (G.prevYaw === undefined) { G.prevYaw = G.yaw; G.prevPitch = G.pitch; G.swX = 0; G.swY = 0; }
     let dYaw = G.yaw - G.prevYaw; if (dYaw > Math.PI) dYaw -= Math.PI * 2; if (dYaw < -Math.PI) dYaw += Math.PI * 2;
@@ -4471,11 +4724,28 @@ function play(container, project, opts) {
     wm.scale.x = side * Math.abs(wm.scale.z);                      // mirror the model, keeping its size (three.js flips the face winding itself)
     wm.position.set(side * (0.14 + (side < 0 ? G.switchT * 0.9 : 0)) + sway, -0.15 - lift - G.switchT * 0.8 - G.recoil * 0.01, -0.36 + G.recoil * 0.05);   // swings in from the left
     wm.rotation.set(G.recoil * 0.12 + (G.cur === 0 && G.recoil > 0 ? G.recoil * -0.9 : 0) + G.swY * 2, G.swX * 3, -G.swX * 2);
+    if (CAN) {                                                     // 1.5.0: reconfigure: the cannon rolls a half-turn and settles with a click (less dip than a gun swap)
+      wm.position.y += G.switchT * 0.55;
+      if (G.switchT > 0) { const k = 1 - G.switchT / 0.34; wm.rotation.z += Math.sin(k * Math.PI) * 1.35; wm.rotation.x -= Math.sin(k * Math.PI) * 0.25; }
+      if (G.overT > 0 && CAN[modeI()].id === 'cal50') { wm.rotation.z += Math.sin(time * 40) * 0.02; wm.position.y -= 0.02; }
+      const md = CAN[modeI()], c = new THREE.Color(md.color), heat = md.id === 'cal50' ? (G.heat || 0) : 0;
+      if (heat > 0.05) c.lerp(new THREE.Color(0xff2a10), heat);
+      wGlow.color.copy(c); wGlow.intensity = (0.12 + G.recoil * 0.25 + (G.empT > 0 ? 0.6 : 0)) * (G.switchT > 0 ? 0.4 : 1);
+      if (!wm.userData.modeRings) {                              // two glowing collar rings near the muzzle carry the mode colour
+        const rm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }), fl = wm.userData.flash; wm.userData.modeRings = [];
+        [0.05, 0.1].forEach((dz, k) => { const r = new THREE.Mesh(new THREE.TorusGeometry(k ? 0.036 : 0.03, 0.0055, 6, 20), rm); r.position.set(fl.position.x, fl.position.y, fl.position.z + dz); wm.add(r); wm.userData.modeRings.push(r); });
+        wm.userData.modeRingMat = rm;
+      }
+      { const fl = wm.userData.flash; wm.userData.modeRings.forEach((r, k) => r.position.set(fl.position.x, fl.position.y, fl.position.z + (k ? 0.1 : 0.05))); }
+      wm.userData.modeRingMat.color.copy(c).multiplyScalar(0.75 + 0.25 * Math.sin(time * 6) + G.recoil * 0.3 + (G.empT > 0 ? 0.8 : 0)); wGlow.position.set(0.14, -0.12, -0.52);
+      wm.userData.modeCol = c;
+    }
     const rl = G.reloadT > 0 ? Math.sin(Math.PI * (1 - G.reloadT / G.reloadMax)) : 0;   // dip + tilt while reloading
     if (rl) { wm.position.y -= rl * 0.13; wm.rotation.x -= rl * 0.35; wm.rotation.z = rl * 0.6 * side; }
     updateShells(dt);
     if (wm.userData.flash.visible && G.recoil < 0.7) wm.userData.flash.visible = false;
-    if (wm.userData.glowMats) { const gk = G.recoil * 0.2; wm.userData.glowMats.forEach(m => m.emissive.setRGB(0.1 * gk, 0.6 * gk, 0.8 * gk)); }  // cyan glow fades with the recoil
+    if (wm.userData.glowMats) { if (CAN && wm.userData.modeCol) { const mc = wm.userData.modeCol, gk = 0.02 + G.recoil * 0.06 + (G.empT > 0 ? 0.1 : 0); wm.userData.glowMats.forEach(m => m.emissive.setRGB(mc.r * gk, mc.g * gk, mc.b * gk)); }   // 1.5.0: steady mode glow
+      else { const gk = G.recoil * 0.2; wm.userData.glowMats.forEach(m => m.emissive.setRGB(0.1 * gk, 0.6 * gk, 0.8 * gk)); } }  // cyan glow fades with the recoil
     wMuzzle.position.set(0.16 * side, -0.12, -0.7);
     const PF = postOn();
     if (PF) PF.begin();
@@ -4483,7 +4753,7 @@ function play(container, project, opts) {
     renderer.render(G.scene, camera);
     renderer.clearDepth();
     renderer.render(wScene, wCam);
-    if (PF) { const hk = Math.max(0, Math.min(1, G.hurtFx || 0)); PF.comp.flash.value.set(0.22 * hk, 0, 0); G.hurtFx = Math.max(0, hk - dt * 3); PF.end(time); }
+    if (PF) { const hk = Math.max(0, Math.min(1, G.hurtFx || 0)); PF.comp.flash.value.set((opts.cannon ? 0.1 : 0.22) * hk, 0, 0); G.hurtFx = Math.max(0, hk - dt * 3); PF.end(time); }
   }
   // 1.4.0 post stack: on for Medium / High when the host asks for it (opts.post), never on Low. Grade comes from opts.post.grade.
   function postOn() {
@@ -4512,7 +4782,7 @@ function play(container, project, opts) {
       if (hudCache.bossDorm !== dorm) { hudCache.bossDorm = dorm; H_.boss.classList.toggle('dormant', dorm); if (H_.bossName) H_.bossName.textContent = dorm ? 'MINOTAUR · DORMANT ON HIS THRONE' : 'MINOTAUR'; }
       if (show && H_.bossHp) H_.bossHp.style.transform = 'scaleX(' + Math.max(0, boss.hp / (boss.maxHp || boss.def.hp)) + ')';
     }
-    G.dmgFlash = Math.max(0, G.dmgFlash - dt * 1.5); H_.vig.style.opacity = Math.max(G.dmgFlash, G.hp < 25 ? 0.35 + Math.sin(G.time * 5) * 0.1 : 0);
+    G.dmgFlash = Math.max(0, G.dmgFlash - dt * 1.5); H_.vig.style.opacity = Math.max(G.dmgFlash * (opts.cannon ? 0.5 : 1), G.hp < 25 ? 0.35 + Math.sin(G.time * 5) * 0.1 : 0);
     G.pickFlash = Math.max(0, G.pickFlash - dt); H_.pick.style.opacity = G.pickFlash * 3;
     G.hitT = Math.max(0, G.hitT - dt); H_.hit.style.opacity = G.hitT > 0 ? 1 : 0;
     if (INV && H_.packN) { const n = (G.pack.med || 0) + (G.pack.cell || 0) + (G.pack.ammo || 0); setT('packn', H_.packN, n ? String(n) : ''); }   // 1.3.3: items in the Pack
@@ -4579,7 +4849,7 @@ function play(container, project, opts) {
     if (!kind) return;
     const L = G.L; let h = '';
     const ctrl = isTouch ? `<div class="dfg-ctrl"><span>Left side</span><span>drag to move</span><span>Right side</span><span>drag to look</span><span>FIRE</span><span>hold to shoot (drag to aim)</span><span>USE</span><span>open doors</span></div>`
-      : `<div class="dfg-ctrl"><kbd>WASD</kbd><span>move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</span><kbd>Mouse</kbd><span>look · click to shoot</span><kbd>E</kbd><span>use / open doors</span><kbd>1-6</kbd><span>weapons · wheel / Q to cycle</span><kbd>F</kbd><span>flashlight · <kbd>M</kbd> map · <kbd>Esc</kbd> pause</span></div>`;
+      : `<div class="dfg-ctrl"><kbd>WASD</kbd><span>move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump</span><kbd>Mouse</kbd><span>look · click to shoot</span><kbd>E</kbd><span>use / open doors</span>${CAN ? '<kbd>1-4</kbd><span>cannon mode · wheel to cycle</span>' : '<kbd>1-6</kbd><span>weapons · wheel / Q to cycle</span>'}<kbd>F</kbd><span>flashlight · <kbd>M</kbd> map · <kbd>Esc</kbd> pause</span></div>`;
     if (kind === 'title') {
       h = `<h1>${esc(project.name || opts.gameName || 'RetroEngine')}</h1><h2>${levels.length} level${levels.length > 1 ? 's' : ''} · ${opts.gameName ? 'built with DMB Tech 1 and RetroEngine' : 'made with RetroEngine'}</h2>
         <button class="dfg-btn pri" data-a="start0">Start campaign</button>
@@ -4614,7 +4884,7 @@ function play(container, project, opts) {
         ${characterPickerHtml()}
         <p style="font-size:11px;opacity:.6">Quality changes to lights & textures apply on the next level load. Player models load only when a third-person / remote player uses them.</p><button class="dfg-btn pri" data-a="back">Back</button>`;
     } else if (kind === 'dead') {
-      h = `<h1 style="color:#ff3b30">YOU DIED</h1><h2>${esc(L.name)}</h2>${stats()}<button class="dfg-btn pri" data-a="restart">Try again</button><button class="dfg-btn" data-a="quit">${opts.quitLabel || (opts.onQuit ? 'Back to editor' : 'Quit to title')}</button>`;
+      h = `<h1 style="color:#ff3b30">YOU DIED</h1><h2>${esc(L.name)}</h2>${stats()}${CP && CP.index === G.index ? '<button class="dfg-btn pri" data-a="cp">Retry from checkpoint</button><button class="dfg-btn" data-a="restart">Restart chapter</button>' : '<button class="dfg-btn pri" data-a="restart">Try again</button>'}<button class="dfg-btn" data-a="quit">${opts.quitLabel || (opts.onQuit ? 'Back to editor' : 'Quit to title')}</button>`;
     } else if (kind === 'won') {
       const lastOne = G.index >= levels.length - 1;
       h = `<h1 style="color:#2dffb0">${lastOne ? 'CAMPAIGN COMPLETE' : 'LEVEL COMPLETE'}</h1><h2>${esc(L.name)}</h2>${stats()}${lastOne ? '' : '<button class="dfg-btn pri" data-a="next">Next level</button>'}<button class="dfg-btn${lastOne ? ' pri' : ''}" data-a="restart">Replay level</button><button class="dfg-btn" data-a="quit">${opts.quitLabel || (opts.onQuit ? 'Back to editor' : 'Quit to title')}</button>`;
@@ -4642,8 +4912,9 @@ function play(container, project, opts) {
     else if (a === 'ext') { if (opts.onMenu) opts.onMenu(b.dataset.x); }      // 1.3.3: host buttons on the pause menu (Pro: Download / Install App)
     else if (a === 'start0') { loadLevel(0, false); begin(); }
     else if (a === 'startSel') { loadLevel(+menu.querySelector('[data-s="lvl"]').value, false); begin(); }
-    else if (a === 'restart') { loadLevel(G.index, G.index > 0); begin(); }
-    else if (a === 'next') { saveCarry(); loadLevel(G.index + 1, true); begin(); }
+    else if (a === 'restart') { CP = null; loadLevel(G.index, G.index > 0); begin(); }
+    else if (a === 'cp') { if (loadCp()) begin(); else { loadLevel(G.index, G.index > 0); begin(); } }   // 1.5.0
+    else if (a === 'next') { CP = null; saveCarry(); loadLevel(G.index + 1, true); begin(); }
     else if (a === 'settings') { menuBack = menu.dataset.kind; showMenu('settings'); }
     else if (a === 'back') { music(false); showMenu(menuBack); }
     else if (a === 'musicui') { menuBack = menu.dataset.kind; showMenu('music'); }
@@ -4701,9 +4972,9 @@ function play(container, project, opts) {
     if (INV && state === 'playing' && ev.code === 'KeyH') packUse('med');          // quick Med Pack
     if (INV && state === 'playing' && ev.code === 'KeyX') suitRebuild();           // quick suit rebuild
     if (state !== 'playing') return;
-    if (/^Digit[1-7]$/.test(ev.code)) selectWeapon(+ev.code.slice(5) - 1);
+    if (/^Digit[1-7]$/.test(ev.code)) { if (CAN) selectMode(+ev.code.slice(5) - 1); else selectWeapon(+ev.code.slice(5) - 1); }
     if (ev.code === 'KeyT') throwGrenade();
-    if (ev.code === 'KeyQ') cycleWeapon(1);
+    if (ev.code === 'KeyQ' && !CAN) cycleWeapon(1);
     if (ev.code === 'KeyF') { G.flashOn = !G.flashOn; Sound.play('ui'); }
     if (ev.code === 'KeyM' || ev.code === 'Tab') { showBigMap(bigMap.style.display !== 'flex'); ev.preventDefault(); }
     if (['Space', 'ArrowUp', 'ArrowDown'].includes(ev.code)) ev.preventDefault();
@@ -4751,7 +5022,7 @@ function play(container, project, opts) {
       if (btn) {
         const k = btn.dataset.t; btn.classList.add('down');
         if (k === 'fire') { input.fire = true; input.fireTap = performance.now(); fireTouch = { id: t.identifier, x: t.clientX, y: t.clientY, btn }; }
-        else if (k === 'jump') input.jump = true; else if (k === 'use') input.use = true; else if (k === 'swap') cycleWeapon(1); else if (k === 'reload') input.reload = true; else if (k === 'nade') throwGrenade();
+        else if (k === 'jump') input.jump = true; else if (k === 'use') input.use = true; else if (k === 'swap') { if (CAN && opts.cannon.radial) fire('selector', { open: true }); else cycleWeapon(1); } else if (k === 'reload') input.reload = true; else if (k === 'nade') throwGrenade();
         else if (k === 'run') { input.run = !input.run; btn.classList.toggle('on', input.run); }
         if (k !== 'fire') setTimeout(() => btn.classList.remove('down'), 120);
         continue;
@@ -4801,7 +5072,7 @@ function play(container, project, opts) {
     if (G && state === 'playing') {
       G.time += dt;
       updatePlayer(dt); updateSurvival(dt);                       // 1.3.3: grace window, regen, suit rebuild
-      if (state === 'playing') { updateDoors(dt); updateEnemies(dt, time); updateProjectiles(dt); fire('tick', dt); }
+      if (state === 'playing') { updateDoors(dt); updateEnemies(dt, time); updateTactics(dt); cpCheck(); updateProjectiles(dt); fire('tick', dt); }
     } else if (G && state === 'dead') { updateEnemies(dt, time); updateProjectiles(dt); }
     // Paused / dead / on a menu: game logic stops, but multiplayer must keep
     // sending our pose and drawing the other players (1.2.6 host fix).
@@ -4838,6 +5109,9 @@ function play(container, project, opts) {
     packUse: id => packUse(id), packAdd: id => packAdd(id), suitRebuild: () => suitRebuild(), openPack: () => openPack(), addPoints: (n, why) => addPoints(n, why),   // 1.3.3 survival layer
     endGrace: () => endGrace(),
     damagePlayer: (dmg, x, y) => { if (G && dmg > 0) damagePlayer(dmg, x, y); },   // 1.3.3: multiplayer hits from another player / the host's boss (was missing, so PvP hits never landed)
+    checkpoint: { save: why => G && saveCp(why || 'manual'), load: () => loadCp(), get: () => CP },   // 1.5.0
+    cannon: CAN ? { modes: CAN, index: () => modeI(), select: k => selectMode(k), cycle: d => cycleWeapon(d || 1) } : null,   // 1.5.0
+    explodeAt: (x, y, z, rad) => { if (G) explode(x, y, z, 0, rad || 1.9, 'remote'); },
     sparks: (x, y, z, n, color) => sparks(x, z, y, n, color), begin, pause, loadLevel, selectWeapon, shoot: () => shoot(), startReload: () => startReload(), weaponMeshes, music: TP, get dynScale() { return dynScale; }, set dynScale(v) { dynScale = v; resize(); }, toggleFullscreen, damagePlayer, levelComplete,
     createRemotePlayer(modelId, o) { return createRemotePlayer(modelId, Object.assign({}, o, { session })); },
     playRemoteShot(shot) { return playRemoteShot(shot); },
@@ -4856,8 +5130,9 @@ function play(container, project, opts) {
     }
   };
   // test hook: step the AI deterministically (the game itself never calls this)
-  window.RETROENGINE_DEBUG = { handle, THREE, input, los: (a, b, c, d) => los(a, b, c, d), findCover: e => findCover(e), damageEnemy: (e, d, byPlayer) => damageEnemy(e, d, byPlayer), remotes: () => remotes.slice(), diff: () => diff(),
+  window.RETROENGINE_DEBUG = { handle, THREE, input, los: (a, b, c, d) => los(a, b, c, d), findCover: (e, R) => findCover(e, R), damageEnemy: (e, d, byPlayer) => damageEnemy(e, d, byPlayer), remotes: () => remotes.slice(), diff: () => diff(),
     step(dt, n) { for (let i = 0; i < (n || 1); i++) { G.time += dt; updateEnemies(dt, G.time); updateProjectiles(dt); updateDoors(dt); } },
+    fxStep(dt, n) { for (let i = 0; i < (n || 1); i++) updateParticles(dt); },   // 1.5.0 QA: advance effects only (explosion stills)
     findBoss: () => G && G.enemies.find(e => e.def && e.def.boss), bossAlive: () => bossAlive(), exitUnlocked: () => !exitSealed(),
     musicTrack: () => TP.cur,   // 1.3.0 test hook: id of the music track loaded right now
     killMinions() { if (!G) return 0; let n = 0; G.enemies.forEach(e => { if ((!e.def || !e.def.boss) && e.state !== 'dead') { damageEnemy(e, 9999); n++; } }); return n; },
@@ -4933,6 +5208,27 @@ function registerWeapon(def) {
   MAG_SIZE.push(def.mag == null ? 0 : +def.mag);
   RELOAD_TIME.push(def.reload == null ? 0 : +def.reload);
   return WEAPON_DEFS.length - 1;
+}
+// 1.5.0: ONE arm cannon with a mode selector (opts.cannon, Pro). One view model, four fire modes, each with its own colour.
+// Modes are ordinary weapon entries (registered once) so co-op shots, hit events and the HUD keep working; G.owned holds only them.
+const CANNON_MODES = [
+  { id: 'pulse',   label: 'PULSE',   color: 0x4fe8ff, css: '#4fe8ff', base: 'pistol' },
+  { id: 'rockets', label: 'ROCKETS', color: 0xff6a1a, css: '#ff6a1a', def: { id: 'c_rockets', name: 'Rockets', ammo: 'rockets', cd: 0.8, dmg: 110, proj: 'rocket', speed: 10, splash: 2.1, snd: 'rocket', recoil: 0.3 }, x: { noMag: true, kick: 0.05 } },
+  { id: 'emp',     label: 'EMP',     color: 0xa48cff, css: '#a48cff', def: { id: 'c_emp', name: 'EMP', ammo: 'cells', cd: 1.1, dmg: 0, snd: 'empcharge' }, x: { noMag: true, cost: 10, kick: 0.03, emp: { range: 8.5, cone: 0.62, dmg: 40, stun: 3.6, charge: 0.3 } } },
+  { id: 'cal50',   label: '.50 CAL', color: 0xffc21a, css: '#ffc21a', def: { id: 'c_cal50', name: '.50 Cal', ammo: 'bullets', cd: 0.072, dmg: 12, pellets: 1, spread: 0.026, auto: true, snd: 'cal50', recoil: 0.12 }, x: { noMag: true, kick: 0.009, armorMul: 1.9, heat: { per: 0.03, cool: 0.6, lock: 2.2 } } }
+];
+// Old gun / ammo pickups in the maps feed the cannon's modes instead (no floating guns in a cannon game).
+const CANNON_PICK = { w_shotgun: 'c_rockets', ammo_shells: 'c_rockets', w_rocket: 'c_rockets', w_law: 'c_rockets', w_rifle: 'c_belt', w_plasma: 'c_cells', ammo_cells: 'c_cells' };
+function cannonModes(spec) {
+  PICKUP_DEFS.c_rockets = PICKUP_DEFS.c_rockets || { name: 'Rockets +2', give: { rockets: 2 } };
+  PICKUP_DEFS.c_belt = PICKUP_DEFS.c_belt || { name: '.50 Cal belt +60', give: { bullets: 60 } };
+  PICKUP_DEFS.c_cells = PICKUP_DEFS.c_cells || { name: 'EMP cells +20', give: { cells: 20 } };
+  return CANNON_MODES.map(m => {
+    let w = m.base ? WEAPON_DEFS.findIndex(d => d.id === m.base) : registerWeapon(m.def);
+    if (m.x) Object.assign(WEAPON_DEFS[w], m.x);
+    const o = Object.assign({}, m, { w }); if (spec && spec.modes && spec.modes[m.id]) Object.assign(WEAPON_DEFS[w], spec.modes[m.id]);
+    return o;
+  });
 }
 // 1.3.0: thruster dash tuning (used only when a host calls handle.dash())
 const DASH = { speed: 10.5, time: 0.18, cd: 0.9 };

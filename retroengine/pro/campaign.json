@@ -35,17 +35,17 @@
   },
   "_lighting": "1.6.4: brighter, easier-to-read rooms in every chapter (multipliers on each map's own lighting, so every chapter keeps its mood): ambient sky light x1.9, floor / wall bounce +0.18, moonlight x1.4, the light around you x2 reaching 1.8x as far, room fixtures x1.35 reaching 1.35x as far, exposure x1.15, glowing panels / strips x1.4, fog 30% thinner with its colour lifted a touch (corridors no longer fade to black).",
   "lighting": {
-    "ambient": 1.9,
-    "bounce": 0.18,
+    "ambient": 1.4,
+    "bounce": 0.08,
     "sun": 1.4,
-    "body": 2.0,
+    "body": 1.6,
     "bodyRange": 1.8,
-    "fixtures": 1.35,
-    "fixtureRange": 1.35,
-    "exposure": 1.15,
+    "fixtures": 1.45,
+    "fixtureRange": 1.3,
+    "exposure": 1.08,
     "glow": 1.4,
-    "fog": 0.7,
-    "fogLift": 0.18
+    "fog": 0.8,
+    "fogLift": 0.05
   },
   "_sizes": "1.6.2 enemy sizes. A DMB Tech 1 map unit is about 1.76 m: Pro's chapters have 1.55-1.9 unit ceilings (about 2.7-3.3 m) and the player's eye is 0.62. Model 'h' is the height in units: sentinel 1.02 (1.8 m), trooper 0.99 (1.75 m) floating 0.2 up, drone 0.42 (0.74 m), Warden 1.25 (2.2 m), Minotaur 2.8 (1.6.5, about 4.9 m: he towers over the 1.95-unit marble statues; closeR 3.3 makes him stop 3.3 away, where the 75-degree view still fits his horns, and meleeR 3.4 lets his long arms reach you). 'maxW' caps the width so nothing is wider than a corridor.",
   "viewModel": {
@@ -56,6 +56,52 @@
       0.02,
       -0.02,
       0
+    ]
+  },
+  "_cannon": "2.0 round 2: ONE arm cannon with a mode selector (DMB Tech 1 1.5.0 opts.cannon). PULSE (endless, default), ROCKETS (splash, ammo from rocket pickups), EMP (10 cells a blast: stuns machines for up to 3.6 s, barely scratches flesh), .50 CAL (fast, 1.9x against armour, overheats: 2.2 s vent). Old gun pickups in the maps become cannon ammo. emp = how much EMP affects each enemy (0.5+ also stuns); armor = enemies the .50 cal shreds.",
+  "cannon": {
+    "radial": true,
+    "start": {
+      "bullets": 150,
+      "rockets": 4,
+      "cells": 20
+    },
+    "emp": {
+      "ddrone": 1,
+      "drone": 1,
+      "turret": 1,
+      "grunt": 0.9,
+      "trooper": 0.8,
+      "sentinel": 0.6,
+      "heavy": 0.6,
+      "warden": 0.3,
+      "titan": 0.3,
+      "guard": 0.12,
+      "minotaur": 0.05
+    },
+    "armor": {
+      "sentinel": true,
+      "warden": true,
+      "heavy": true,
+      "titan": true,
+      "turret": true,
+      "trooper": false,
+      "minotaur": false,
+      "grunt": false,
+      "guard": false,
+      "ddrone": false,
+      "drone": false
+    }
+  },
+  "_tactics": "2.0 r2: smarter enemies (DMB Tech 1 1.5.0 opts.tactics). Soldiers duck into cover after firing and peek out, pair up to flank, lob a frag at a player who stays in one spot (Easy 9 s / Normal 6 s / Hard 4.5 s; then 16 / 10 / 7 s before the next), fall back once when under 30% health, and shout call-outs. Drones strafe fast. A heavy hit (28% of an enemy's health, 30+) staggers it back a step and cancels its shot. The frag lands where you stood after about 1 s and goes off 1.5 s later: 24 damage on Normal (times the chapter's damage ramp), scaled by difficulty.",
+  "tactics": {
+    "nadeDmg": 24
+  },
+  "_checkpoints": "2.0 r2: two checkpoints per chapter (at 40% and 75% of its kills) plus one when you meet a boss. Dying offers Retry from checkpoint: the fallen stay down, pickups stay taken, and you keep your keys, ammo and score, with at least 50 health. Restart chapter clears it.",
+  "checkpoints": {
+    "at": [
+      0.4,
+      0.75
     ]
   },
   "intro": {
@@ -308,8 +354,10 @@
         "tint": "#e6f0ee",
         "lift": "#0b1a1a",
         "sat": 0.9,
-        "con": 1.08,
-        "gain": 1.12
+        "con": 1.12,
+        "gain": 1.06,
+        "gam": 1.14,
+        "hi": 0.35
       },
       "lighting": {
         "fogTint": "#10201f",
@@ -472,8 +520,10 @@
         "tint": "#fff0d8",
         "lift": "#1a1208",
         "sat": 0.95,
-        "con": 1.06,
-        "gain": 1
+        "con": 1.12,
+        "gain": 1,
+        "gam": 1.16,
+        "hi": 0.35
       },
       "lighting": {
         "fogTint": "#2a1d10",
@@ -594,8 +644,10 @@
         "tint": "#e8f0d0",
         "lift": "#0d1408",
         "sat": 0.85,
-        "con": 1.08,
-        "gain": 1
+        "con": 1.12,
+        "gain": 1,
+        "gam": 1.18,
+        "hi": 0.35
       },
       "lighting": {
         "fogTint": "#121a0c",
@@ -778,8 +830,10 @@
         "tint": "#fff0dc",
         "lift": "#1e0c04",
         "sat": 1.05,
-        "con": 1.1,
-        "gain": 1
+        "con": 1.14,
+        "gain": 1,
+        "gam": 1.14,
+        "hi": 0.35
       },
       "lighting": {
         "fogTint": "#2a1408",
@@ -914,8 +968,10 @@
         "tint": "#dde6ff",
         "lift": "#060a18",
         "sat": 0.9,
-        "con": 1.06,
-        "gain": 1
+        "con": 1.1,
+        "gain": 1,
+        "gam": 1.16,
+        "hi": 0.35
       },
       "lighting": {
         "fogTint": "#0b1020",
@@ -997,8 +1053,10 @@
         "tint": "#ffe6cc",
         "lift": "#180806",
         "sat": 0.9,
-        "con": 1.12,
-        "gain": 1
+        "con": 1.14,
+        "gain": 1,
+        "gam": 1.16,
+        "hi": 0.35
       },
       "lighting": {
         "fogTint": "#1a0c08",
@@ -2049,8 +2107,10 @@
         "tint": "#f2f0ea",
         "lift": "#0c0c0c",
         "sat": 0.9,
-        "con": 1.06,
-        "gain": 1
+        "con": 1.1,
+        "gain": 1,
+        "gam": 1.12,
+        "hi": 0.4
       }
     },
     {
@@ -3267,8 +3327,10 @@
         "tint": "#eef2e2",
         "lift": "#0a0f08",
         "sat": 0.82,
-        "con": 1.06,
-        "gain": 1
+        "con": 1.1,
+        "gain": 1,
+        "gam": 1.14,
+        "hi": 0.4
       }
     },
     {
@@ -4638,25 +4700,41 @@
         "tint": "#fff0d8",
         "lift": "#140c06",
         "sat": 1.0,
-        "con": 1.08,
-        "gain": 1
+        "con": 1.12,
+        "gain": 1,
+        "gam": 1.14,
+        "hi": 0.4
       }
     },
     {
       "slug": "marble-shrine",
       "lighting": {
-        "ambient": 1.0,
+        "ambient": 0.3,
+        "ambientColor": "#cdb8aa",
+        "ground": 0.2,
         "bounce": 0,
-        "sun": 1.0,
-        "exposure": 0.72,
-        "fog": 1.0,
+        "sun": 2.0,
+        "sunColor": "#ffd2b4",
+        "sky": "bloodsky",
+        "exposure": 0.95,
+        "fixtures": 1.6,
+        "fog": 1.3,
         "fogLift": 0,
-        "_why": "1.6.4: the white marble shrine is already bright: it keeps its own daylight (only the fixtures, the light around you and the glows get the boost), so it never washes out",
-        "fogTint": "#2a1010",
-        "fogTintK": 0.8,
-        "_why2": "2.0: the white marble no longer blows out under the post stack: exposure 0.72, bloom only on the brightest highlights."
+        "fogTint": "#3a1410",
+        "fogTintK": 0.9,
+        "_why": "2.0 r2: the shrine read as flat white. Its map is a white-lab preset (bright near-white sky light from every side). Now: a blood-red overcast sky, a low warm ambient with a dark floor bounce, and one strong raking key light so columns, steps and walls get real light and shadow; the marble veins stay visible under a highlight roll-off.",
+        "sunDir": [
+          0.85,
+          0.38,
+          0.45
+        ]
       },
       "file": "marble-shrine.retro",
+      "_floorRetex": "2.0 r2: the shrine floor was pale white marble that washed out under any light. It now uses DMB Tech 1's darker, heavily veined shrine stone (slab joints, blood-red veins); stained marble and the dark marble trims stay.",
+      "floorRetex": {
+        "marble": "marble_shrine",
+        "marble_veined": "marble_shrine"
+      },
       "name": "10 · The Marble Shrine",
       "brief": "THE MARBLE SHRINE. The cult's altar. The minotaur on the throne is AntiLegend's avatar. Clear the minions and kill the beast. The exit stays sealed until it falls.",
       "goal": {
@@ -4694,15 +4772,17 @@
       "track": "pro_jungle_slap",
       "grade": {
         "_mood": "bleached marble, blood shadows",
-        "tint": "#f2d8cc",
+        "tint": "#f4e2d8",
         "lift": "#1a0405",
-        "sat": 1.0,
-        "con": 1.2,
-        "gain": 0.84,
-        "vig": 0.6,
-        "th": 0.9,
+        "sat": 0.95,
+        "con": 1.16,
+        "gain": 0.9,
+        "vig": 0.62,
+        "th": 0.86,
         "bloom": 0.3,
-        "liftK": 0.06
+        "liftK": 0.05,
+        "gam": 1.3,
+        "hi": 0.9
       }
     }
   ],
@@ -5208,7 +5288,7 @@
     "engine": [
       [
         "DMB Tech 1",
-        "engine 1.4.0"
+        "engine 1.5.0"
       ],
       [
         "RetroEngine",
@@ -5275,5 +5355,6 @@
         ]
       }
     ]
-  }
+  },
+  "_lighting2": "2.0 r2: no washed-out scenes. The campaign-wide brightness boost is cut back (ambient 1.9 -> 1.4, bounce .18 -> .08, fog lift .18 -> .05, exposure 1.15 -> 1.08) so fixtures throw real pools of light and corners go dark; every chapter's grade adds shadow depth (gam) and a highlight roll-off (hi)."
 }

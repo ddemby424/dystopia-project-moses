@@ -21,6 +21,12 @@ const ICON = {   // one consistent 24px line-icon set (2px stroke, square caps)
 };
 const ico = (n, cls) => `<svg class="fr-ico${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ''}</svg>`;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MODE_SVG = {   // 2.0 r2: the arm cannon's mode icons (same set as the HUD)
+  pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="10" opacity=".45"/></svg>',
+  rockets: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.5c2.6 2.4 3.8 6 3.8 10l-3.8 3-3.8-3c0-4 1.2-7.6 3.8-10z"/><path d="M8.2 12.5 5.5 16.5h3.2M15.8 12.5l2.7 4h-3.2M10.5 18.5 12 21.5l1.5-3"/></svg>',
+  emp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13.5 2 5 13.2h6.2L10 22l9-11.6h-6.3z"/></svg>',
+  cal50: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9.2 21.5V10c0-4.2 1.4-6.8 2.8-8 1.4 1.2 2.8 3.8 2.8 8v11.5z"/><path d="M9.2 15.5h5.6M9.2 18.5h5.6"/></svg>'
+};
 const pad2 = n => String(n).padStart(2, '0');
 const clean = n => String(n || '').replace(/^\d+ · /, '');
 const fmtT = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + pad2(s % 60); };
@@ -205,8 +211,10 @@ export function installFront(o) {
   function brief(i) {
     const cfg = o.cfg(), L = cfg.levels, lv = L[i], touch = matchMedia('(pointer: coarse)').matches;
     const tut = i === 0 ? `<div class="fr-tut"><b>FIELD MANUAL</b>${touch
-      ? '<span>Left thumb</span><em>move</em><span>Right thumb</span><em>look · aim</em><span>FIRE</span><em>hold to shoot</em><span>DASH</span><em>burst past fire</em><span>USE</span><em>doors · switches</em>'
-      : '<span>WASD</span><em>move</em><span>Mouse</span><em>look · click to fire</em><span>Shift / Q</span><em>dash</em><span>E</span><em>doors · switches</em><span>R · 1–6</span><em>reload · weapons</em>'}</div>
+      ? '<span>Left thumb</span><em>move</em><span>Right thumb</span><em>look · aim</em><span>FIRE</span><em>hold to shoot</em><span>MODE</span><em>cannon selector</em><span>DASH</span><em>burst past fire</em><span>USE</span><em>doors · switches</em>'
+      : '<span>WASD</span><em>move</em><span>Mouse</span><em>look · click to fire</em><span>1–4 · wheel</span><em>cannon mode</em><span>Shift / Q</span><em>dash</em><span>E</span><em>doors · switches</em>'}</div>
+      <div class="fr-modes"><b>ARM CANNON · ONE GUN, FOUR MODES</b>${[['pulse', '#4fe8ff', 'PULSE', 'endless · reliable'], ['rockets', '#ff6a1a', 'ROCKETS', 'splash · rocket ammo'], ['emp', '#a48cff', 'EMP', 'stuns machines · cells'], ['cal50', '#ffc21a', '.50 CAL', 'shreds armour · overheats']]
+        .map(m => `<div style="--c:${m[1]}"><i>${MODE_SVG[m[0]]}</i><span>${m[2]}</span><em>${m[3]}</em></div>`).join('')}</div>
       <p class="fr-note">Health does not come back on its own. Pick up med kits and orbs from the fallen. The orange arrow always points to your objective.</p>` : '';
     show('brief', `
       <div class="fr-head">${kicker('CHAPTER ' + pad2(i + 1) + ' / ' + pad2(L.length) + ' · ' + (PLACE[i] || ''), i === 9)}

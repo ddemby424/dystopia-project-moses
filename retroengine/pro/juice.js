@@ -18,6 +18,15 @@ const NAMES = { trooper: 'Twin-cannon trooper', ddrone: 'Dystopia drone', sentin
 const STREAK = ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'RAMPAGE'];   // index = kills in a row
 const STREAK_WINDOW = 2.6;                                       // seconds between kills to keep a streak going
 const TAU = Math.PI * 2;
+// 2.0 r2: the arm cannon's four modes: colour + line icon (matches DMB Tech 1's CANNON_MODES order)
+const MODE_UI = [{ id: 'pulse', label: 'PULSE', css: '#4fe8ff' }, { id: 'rockets', label: 'ROCKETS', css: '#ff6a1a' }, { id: 'emp', label: 'EMP', css: '#a48cff' }, { id: 'cal50', label: '.50 CAL', css: '#ffc21a' }];
+const SV = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const MODE_ICON = {
+  pulse: SV('<circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="10" opacity=".45"/>'),
+  rockets: SV('<path d="M12 2.5c2.6 2.4 3.8 6 3.8 10l-3.8 3-3.8-3c0-4 1.2-7.6 3.8-10z"/><path d="M8.2 12.5 5.5 16.5h3.2M15.8 12.5l2.7 4h-3.2M10.5 18.5 12 21.5l1.5-3"/>'),
+  emp: SV('<path d="M13.5 2 5 13.2h6.2L10 22l9-11.6h-6.3z"/>'),
+  cal50: SV('<path d="M9.2 21.5V10c0-4.2 1.4-6.8 2.8-8 1.4 1.2 2.8 3.8 2.8 8v11.5z"/><path d="M9.2 15.5h5.6M9.2 18.5h5.6"/>')
+};
 const wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };   // angle into -PI..PI
 
 /* ---------- 5. tiny Web Audio synth (all SFX are generated, nothing to download) ---------- */
@@ -73,6 +82,7 @@ function makeSfx(RT) {
       hum.g.gain.setTargetAtTime(Math.min(0.09, level * 0.09), ctx.currentTime, 0.12);
       api.humLevel = level;
     },
+    radio() { hiss('bandpass', 1800, 1200, 0.08, 0.12); tone('square', 1100, 1100, 0.05, 0.025, 0.02); tone('square', 820, 820, 0.05, 0.02, 0.09); },   // 2.0 r2: enemy radio bark chirp
     setVolume() { if (out) out.gain.value = vol(); },
     stopHum() { if (hum && ctx) hum.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); api.humLevel = 0; }
   };
@@ -113,6 +123,8 @@ export function installJuice(RT, opts) {
       <div class="pj-feed"></div>
       <div class="pj-hit"></div>
       <div class="pj-pips"></div><div class="pj-wn"></div>
+      <div class="pj-mode" hidden><i class="pj-mi"></i><span><small>CANNON MODE</small><b class="pj-ml"></b></span><em class="pj-ma"></em><u class="pj-heat"><s></s></u></div>
+      <div class="pj-sel" hidden><div class="pj-sel-ring">${MODE_UI.map((m, k) => `<button type="button" class="pj-sw m${k}" data-m="${k}" style="--c:${m.css}"><i>${MODE_ICON[m.id]}</i><b>${m.label}</b><small>${k + 1}</small></button>`).join('')}<div class="pj-sel-hub">MODE</div></div></div>
       <div class="pj-bars"><div class="pj-bar hp"><i></i><b></b></div><div class="pj-bar sh"><i></i><b></b></div><div class="pj-keys"></div></div>
       <div class="pj-streak"></div>
       <div class="pj-dmg"></div><div class="pj-speed"></div>
@@ -138,11 +150,14 @@ export function installJuice(RT, opts) {
     const strip = q('.pj-strip'), labels = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
     for (let k = -8; k < 16; k++) { const t = document.createElement('span'); t.textContent = labels[(k % 8 + 8) % 8]; t.style.left = (k * 45 * PX_DEG) + 'px'; if (t.textContent.length === 1) t.className = 'big'; strip.appendChild(t); }
     const dash = q('.pj-dash');
+    const sel = q('.pj-sel');                                    // 2.0 r2: the cannon's mode selector (touch: tap a wedge; desktop: 1-4 / wheel)
+    sel.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); const b = ev.target.closest('.pj-sw'); if (b && H && H.cannon) H.cannon.select(+b.dataset.m); closeSel(); });
     dash.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); sfx.init(); doDash(); });
     const ui = { el, q, strip, mark: q('.pj-mark'), obj: q('.pj-obj'), dist: q('.pj-dist'), way: q('.pj-way'), wayI: q('.pj-way i'), lvl: q('.pj-lvl'), host: q('.pj-host'),
       feed: q('.pj-feed'), hit: q('.pj-hit'), pips: q('.pj-pips'), wn: q('.pj-wn'), hpI: q('.pj-bar.hp i'), hpB: q('.pj-bar.hp b'), shI: q('.pj-bar.sh i'), shB: q('.pj-bar.sh b'),
       pts: q('.pj-pts b'), pop: q('.pj-pop'), regen: q('.pj-regen'), ready: q('.pj-ready'), readyN: q('.pj-ready span'), hpBar: q('.pj-bar.hp'),
       keys: q('.pj-keys'), track: q('.pj-track'), streak: q('.pj-streak'), dmg: q('.pj-dmg'), speed: q('.pj-speed'), dash, dashI: q('.pj-dash i'),
+      mode: q('.pj-mode'), mi: q('.pj-mi'), ml: q('.pj-ml'), ma: q('.pj-ma'), heat: q('.pj-heat s'), sel,
       mates: q('.pj-mates'), chat: q('.pj-chat'), chatLog: q('.pj-chat-log'), chatIn: q('.pj-chat-in'), chatPresets: q('.pj-chat-presets'), cache: {} };
     wireChat(ui);
     return ui;
@@ -247,6 +262,20 @@ export function installJuice(RT, opts) {
     let pipHtml;
     if (W.ammo) { const inMag = Math.min(G.mag ? G.mag[G.cur] : 0, G.ammo[W.ammo]), n = mag || Math.min(10, G.ammo[W.ammo]); pipHtml = Array.from({ length: Math.min(n, 30) }, (_, i) => `<i class="${i < inMag ? 'on' : ''}"></i>`).join('') + `<em>${G.ammo[W.ammo] - inMag}</em>`; }
     else { const ready = W.cd ? 1 - Math.max(0, G.cd) / W.cd : 1, k = Math.round(ready * 6); pipHtml = Array.from({ length: 6 }, (_, i) => `<i class="cy${i < k ? ' on' : ''}"></i>`).join('') + '<em>∞</em>'; }
+    const CM = H.cannon;
+    if (CM) {                                                    // 2.0 r2: one cannon: mode chip, ammo, heat
+      const mi = CM.index(), md = MODE_UI[mi] || MODE_UI[0], heat = G.heat || 0, over = md.id === 'cal50' && (G.overT || 0) > 0;
+      set('mhid', ui.mode, 'display', 'flex'); if (ui.cache.mcol !== md.css) { ui.cache.mcol = md.css; ui.el.style.setProperty('--mode', md.css); }
+      if (ui.cache.mi !== mi) { ui.cache.mi = mi; ui.mi.innerHTML = MODE_ICON[md.id]; ui.mode.dataset.m = md.id; }
+      set('ml', ui.ml, 'text', over ? 'OVERHEAT' : md.label);
+      const am = md.id === 'pulse' ? '∞' : md.id === 'rockets' ? String(G.ammo.rockets || 0) : md.id === 'emp' ? String(Math.floor((G.ammo.cells || 0) / 10)) : String(G.ammo.bullets || 0);
+      set('ma', ui.ma, 'text', am); set('heatw', ui.heat, 'width', (md.id === 'cal50' ? heat * 100 : 0).toFixed(0) + '%');
+      set('heatv', ui.heat.parentNode, 'display', md.id === 'cal50' ? 'block' : 'none'); ui.mode.classList.toggle('over', over); ui.mode.classList.toggle('hot', md.id === 'cal50' && heat > 0.7);
+      if (md.id === 'rockets') { const n = G.ammo.rockets || 0; pipHtml = Array.from({ length: Math.min(8, Math.max(n, 1)) }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('') + (n > 8 ? `<em>+${n - 8}</em>` : ''); }
+      else if (md.id === 'emp') { const n = Math.floor((G.ammo.cells || 0) / 10), ch = G.empT > 0; pipHtml = Array.from({ length: Math.min(6, Math.max(n, 1)) }, (_, i) => `<i class="${i < n ? 'on' : ''}${ch ? ' ch' : ''}"></i>`).join('') + (n > 6 ? `<em>+${n - 6}</em>` : ''); }
+      else if (md.id === 'cal50') { const k = Math.round(heat * 10); pipHtml = Array.from({ length: 10 }, (_, i) => `<i class="${i < k ? 'on' : ''}${over ? ' ov' : ''}"></i>`).join(''); }
+      set('pips', ui.pips, 'html', pipHtml); set('wn', ui.wn, 'text', '◆ ' + G.nades);
+    } else
     set('pips', ui.pips, 'html', pipHtml); set('wn', ui.wn, 'text', (W.name || '') + (G.reloadT > 0 ? ' · RELOAD' : '') + '  ◆' + G.nades);
     // chapter + hostiles
     set('lvl', ui.lvl, 'text', (G.L && G.L.name) || ''); set('host', ui.host, 'text', 'HOSTILES ' + G.enemies.filter(e => e.state !== 'dead').length);
@@ -277,6 +306,20 @@ export function installJuice(RT, opts) {
     if (st.streak && t - st.lastKill > STREAK_WINDOW) st.streak = 0;
     if (st.feed.length && t - st.feed[0].t > 3.2) { st.feed.shift(); renderFeed(); }
   }
+  // 2.0 r2: selector open (touch: until you pick, desktop: a short flash showing the new mode)
+  function openSel(stay) {
+    if (!ui || !H || !H.cannon) return; const k = H.cannon.index();
+    ui.sel.hidden = false; ui.sel.classList.toggle('stay', !!stay); ui.sel.querySelectorAll('.pj-sw').forEach((b, i) => b.classList.toggle('cur', i === k));
+    clearTimeout(ui.sel._t); ui.sel._t = setTimeout(closeSel, stay ? 7000 : 700); st.selOpen = true;
+  }
+  function closeSel() { if (ui && ui.sel) { ui.sel.hidden = true; clearTimeout(ui.sel._t); } st.selOpen = false; }
+  // 2.0 r2: enemy call-out barks: a short radio line by the kill feed plus a filtered radio chirp
+  function bark(a) {
+    if (!ui || !a || !a.text) return; const d = document.createElement('div'); d.className = 'pj-bark'; d.textContent = '“' + a.text + '”';
+    ui.feed.parentNode.querySelector('.pj-barks') || ui.el.insertAdjacentHTML('beforeend', '<div class="pj-barks"></div>');
+    const box = ui.el.querySelector('.pj-barks'); box.appendChild(d); while (box.children.length > 2) box.firstChild.remove(); setTimeout(() => d.remove(), 2200);
+    sfx.radio && sfx.radio(); st.lastBark = a.text;
+  }
   function renderFeed() { ui.feed.innerHTML = st.feed.map(f => `<div class="${f.boss ? 'boss' : ''}">✕ ${f.name}</div>`).join(''); }
   function flash(node, cls, ms) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); clearTimeout(node._t); node._t = setTimeout(() => node.classList.remove(cls), ms); }
 
@@ -294,10 +337,19 @@ export function installJuice(RT, opts) {
       const big = a.dmg >= 14; if (big) sfx.thump();
       if (a.fromX != null) {                                     // red wedge on the side the shot came from
         const rel = wrap(Math.atan2(a.fromY - G.py, a.fromX - G.px) - G.yaw) * 180 / Math.PI;
-        ui.dmg.style.transform = `rotate(${rel.toFixed(0)}deg)`; ui.dmg.style.setProperty('--a', Math.min(1, 0.45 + a.dmg / 30).toFixed(2));
+        ui.dmg.style.transform = `rotate(${rel.toFixed(0)}deg)`; ui.dmg.style.setProperty('--a', Math.min(0.6, 0.28 + a.dmg / 45).toFixed(2));   // 2.0 r2: lighter, the scene stays readable
         flash(ui.dmg, 'on', 520); st.lastHurtAngle = rel;
       }
-    } else if (ev === 'boss_windup' || ev === 'boss_roar') {   // 2.0: every boss attack is telegraphed by sound as well as the chest glow
+    } else if (ev === 'mode') {                                  // 2.0 r2: a mode switch flashes the selector (desktop keys / wheel too)
+      openSel(false); ui.mode.classList.remove('sw'); void ui.mode.offsetWidth; ui.mode.classList.add('sw'); st.lastMode = a.id;
+    } else if (ev === 'selector') { openSel(true); }
+    else if (ev === 'overheat') { callout('OVERHEAT · VENTING'); }
+    else if (ev === 'stun') { callout(a.n > 1 ? 'SYSTEMS FRIED ×' + a.n : 'SYSTEMS FRIED'); }
+    else if (ev === 'noammo') { callout('NO ' + ((MODE_UI.find(m => m.id === a) || {}).label || '') + ' AMMO'); }
+    else if (ev === 'bark') { bark(a); }
+    else if (ev === 'checkpoint') { callout(a.why === 'boss' ? 'CHECKPOINT · BOSS' : 'CHECKPOINT SAVED'); sfx.orb(); }
+    else if (ev === 'checkpoint_load') { callout('BACK AT CHECKPOINT'); }
+    else if (ev === 'boss_windup' || ev === 'boss_roar') {   // 2.0: every boss attack is telegraphed by sound as well as the chest glow
       sfx.warn(ev === 'boss_roar');
       if (ev === 'boss_roar') callout('CHARGE — SIDESTEP');
     } else if (ev === 'boss_stagger') {
@@ -306,7 +358,7 @@ export function installJuice(RT, opts) {
       sfx.clang(); sfx.thump();
       callout(a.phase === 2 ? 'PHASE 2 · HE CHARGES' : 'PHASE 3 · FINAL FURY');
     } else if (ev === 'shot') {                                  // 1. crisper arm-cannon kick + ring fire sound
-      G.recoil = 1.55;                                             // engine set 1; the view model kicks further back
+      G.recoil = (RT.WEAPON_DEFS[a] || {}).heat ? 1.1 : 1.55;       // engine set 1; the view model kicks further back (.50 cal: shorter, faster kicks)
       if (!(RT.WEAPON_DEFS[a] || {}).ammo) sfx.fire();
       st.lastShot = now(); st.charged = false;
     } else if (ev === 'track') {                                 // 1.6.2: music switched (Bass Angel when you meet a boss)
@@ -358,6 +410,7 @@ export function installJuice(RT, opts) {
       window.addEventListener('keydown', onKey); root.addEventListener('pointerdown', onGesture, true); window.addEventListener('keydown', onGesture, true);
       if (!raf) raf = requestAnimationFrame(frame);
       if (net.sendChat && ui.chat) ui.chat.hidden = false;
+      if (H && H.cannon) { const sw = root.querySelector('.dfg-tb.swap'); if (sw) { sw.textContent = 'MODE'; sw.classList.add('mode'); } }   // 2.0 r2: SWAP opens the mode selector
     },
     detach() {
       window.removeEventListener('keydown', onKey); window.removeEventListener('keydown', onGesture, true);

@@ -400,3 +400,53 @@ body.pro2 .mp-lobby, body.pro2 .mpl-dd-list {
   --bg: #0b0a09; --s1: #141210; --s2: #1b1815; --s3: #24201b; --line: rgba(236,228,212,.12); --line2: rgba(236,228,212,.26);
   --text: #ece4d4; --dim: #8a8172; --faint: #5a5348; --pri: #f2a900; --pri-text: #0b0a09; --focus: #f2a900; --r: 0px;
   --font: 'IBM Plex Mono', ui-monospace, monospace; }
+
+/* ---------- 2.0 r2: one arm cannon, four modes: mode chip, heat bar, selector, enemy barks ---------- */
+body.pro2 .pj { --mode: #4fe8ff; }
+body.pro2 .pj-mode { position: absolute; left: 50%; bottom: calc(44px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 7px; border: 1px solid color-mix(in srgb, var(--mode) 55%, transparent); background: rgba(6,6,5,.55); color: var(--bone); pointer-events: none; }
+body.pro2 .pj-mode .pj-mi { width: 22px; height: 22px; color: var(--mode); filter: drop-shadow(0 0 4px var(--mode)); display: block; }
+body.pro2 .pj-mode .pj-mi svg { width: 100%; height: 100%; display: block; }
+body.pro2 .pj-mode span { display: flex; flex-direction: column; line-height: 1; }
+body.pro2 .pj-mode small { font: 600 7px/1 var(--mono); letter-spacing: .18em; opacity: .55; }
+body.pro2 .pj-mode b { font: 800 16px/1.05 var(--disp); letter-spacing: .06em; color: var(--mode); }
+body.pro2 .pj-mode em { font: 600 13px/1 var(--mono); font-style: normal; min-width: 2.2em; text-align: right; }
+body.pro2 .pj-mode u { position: absolute; left: -1px; right: -1px; bottom: -4px; height: 3px; background: rgba(236,228,212,.15); text-decoration: none; }
+body.pro2 .pj-mode u s { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffc21a, #ff5a1a 70%, #ff2010); text-decoration: none; }
+body.pro2 .pj-mode.hot u s { box-shadow: 0 0 8px #ff3a10; }
+body.pro2 .pj-mode.over { border-color: #ff2b36; animation: pjOver .25s steps(2) infinite; }
+body.pro2 .pj-mode.over b { color: #ff2b36; }
+@keyframes pjOver { 50% { background: rgba(200,20,30,.35); } }
+body.pro2 .pj-mode.sw { animation: pjSw .34s cubic-bezier(.2,.8,.2,1); }
+@keyframes pjSw { 0% { transform: translateX(-50%) scale(.86) rotate(-3deg); filter: brightness(2); } 100% { transform: translateX(-50%) scale(1); } }
+body.pro2 .pj-pips i.on { background: var(--mode); }
+body.pro2 .pj-pips i.ch { animation: pjCh .1s steps(2) infinite; } body.pro2 .pj-pips i.ov { background: #ff2b36 !important; }
+@keyframes pjCh { 50% { opacity: .3; } }
+body.pro2 .pj-sel { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 30; }
+body.pro2 .pj-sel[hidden] { display: none; }
+body.pro2 .pj-sel.stay { pointer-events: auto; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,.55), rgba(0,0,0,.15) 60%); }
+body.pro2 .pj-sel-ring { position: relative; width: min(300px, 74vmin); height: min(300px, 74vmin); border-radius: 50%; border: 1px solid rgba(236,228,212,.18); background: radial-gradient(circle, rgba(10,9,8,.15) 30%, rgba(10,9,8,.62) 31%, rgba(10,9,8,.62) 69%, transparent 70%); }
+body.pro2 .pj-sel:not(.stay) .pj-sel-ring { transform: scale(.72); opacity: .92; }
+body.pro2 .pj-sw { position: absolute; width: 33%; height: 33%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 1.5px solid rgba(236,228,212,.28); background: rgba(8,8,7,.7); color: var(--bone); font: 800 13px/1 var(--disp); letter-spacing: .06em; border-radius: 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+body.pro2 .pj-sw i { width: 34%; height: 34%; color: var(--c); display: block; } body.pro2 .pj-sw i svg { width: 100%; height: 100%; display: block; }
+body.pro2 .pj-sw small { position: absolute; top: 4px; left: 6px; font: 600 9px/1 var(--mono); opacity: .5; }
+body.pro2 .pj-sw.m0 { left: 33.5%; top: 1%; } body.pro2 .pj-sw.m1 { right: 1%; top: 33.5%; } body.pro2 .pj-sw.m2 { left: 33.5%; bottom: 1%; } body.pro2 .pj-sw.m3 { left: 1%; top: 33.5%; }
+body.pro2 .pj-sw.cur { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 18%, rgba(8,8,7,.8)); }
+body.pro2 .pj-sw.cur b { color: var(--c); }
+body.pro2 .pj-sel-hub { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); font: 600 9px/1 var(--mono); letter-spacing: .24em; color: rgba(236,228,212,.6); }
+body.pro2 .pro-juice .dfg-tb.swap.mode { font-size: 12px !important; letter-spacing: .1em; border-color: var(--mode, rgba(236,228,212,.45)) !important; }
+body.pro2 .pj-barks { position: absolute; left: 14px; top: 42%; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+body.pro2 .pj-bark { font: 600 11px/1.2 var(--mono); color: #ffb3a8; background: rgba(40,6,6,.55); border-left: 2px solid #ff2b36; padding: 3px 8px; letter-spacing: .06em; text-transform: uppercase; animation: pjBark 2.2s ease forwards; }
+@keyframes pjBark { 0% { opacity: 0; transform: translateX(-8px); } 8%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.fr-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 60ch; margin-top: 8px; }
+.fr-modes > b { grid-column: 1 / -1; font: 600 10px var(--mono); letter-spacing: .24em; color: var(--dim); }
+.fr-modes > div { display: grid; grid-template-columns: 22px 1fr; gap: 1px 7px; align-items: center; padding: 7px 8px; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); border-left: 3px solid var(--c); background: rgba(10,9,8,.5); }
+.fr-modes i { grid-row: span 2; width: 22px; height: 22px; color: var(--c); } .fr-modes i svg { width: 100%; height: 100%; display: block; }
+.fr-modes span { font: 800 14px/1 var(--disp); letter-spacing: .06em; color: var(--c); } .fr-modes em { font: 400 9.5px/1.2 var(--mono); font-style: normal; color: var(--bone2); }
+@media (max-width: 760px) { .fr-modes { grid-template-columns: 1fr 1fr; } }
+/* 2.0 r2: narrow touch screens (Fold folded): the mode chip sits top-left under the score, clear of the touch buttons */
+@media (max-width: 520px) {
+  body.pro2 .pj-mode { left: 10px; transform: none; top: calc(92px + env(safe-area-inset-top, 0px)); bottom: auto; padding: 4px 8px 4px 6px; gap: 6px; }
+  body.pro2 .pj-mode.sw { animation: none; }
+  body.pro2 .pj-mode b { font-size: 14px; }
+  body.pro2.lefty .pj-mode { left: auto; right: 10px; }
+}

@@ -119,6 +119,9 @@ function startAt(index) {
     gameName: 'Pro',                                          // 1.5.1: engine screens say Pro / DMB Tech 1, never the editor's name
     exitGate,                                                 // our per-level seal (see above)
     ringShots: true,                                          // Pro's cannon fires glowing cyan energy rings
+    cannon: CFG.cannon || null,                               // 2.0 r2: one arm cannon, four modes (PULSE / ROCKETS / EMP / .50 CAL), no other guns
+    checkpoints: CFG.checkpoints || null,                     // 2.0 r2: mid-chapter checkpoints (Retry from checkpoint on death)
+    tactics: CFG.tactics || null,                             // 2.0 r2: cover / peek, flanking pairs, frags at campers, fall back, barks
     offHand: 1,                                               // 1.6.2: the arm cannon is his right arm; every other weapon is held left-handed
     musicNote: "Darcy D. Demby's tracks © DembySoftwareSystems, used in Pro with permission. Other tracks: CC0 or CC BY 4.0 (Kevin MacLeod, Shane Ivers, cinameng, Tsorthan Grove); see CREDITS.",   // 1.6.6: the list now mixes Darcy's songs with CC0 / CC BY tracks, each credited in the player
     musicShuffle: true,                                       // 1.6.6: shuffled rotation: Darcy's songs about 1 in 4-5, never the same track twice in a row
@@ -335,6 +338,7 @@ function ensureMp() {
       const lv = CFG.levels[idx] || {};
       return {
         toughness: CFG.toughness || null,
+        cannon: CFG.cannon || null,                           // the same one-cannon kit in multiplayer
         lighting: CFG.lighting ? Object.assign({}, CFG.lighting, lv.lighting || {}) : null,
         musicNote: "Darcy D. Demby's tracks © DembySoftwareSystems, used in Pro with permission. Other tracks: CC0 or CC BY 4.0 (Kevin MacLeod, Shane Ivers, cinameng, Tsorthan Grove); see CREDITS.",
         onQuit: () => { JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } closeLobbyUi(); titleCard(); }
@@ -478,6 +482,10 @@ async function boot() {
       level.name = lv.name;                                   // show the chapter name in the HUD
       if (lv.swap) swapEnemies(level, lv.swap);               // put Pro's enemies into the stock maps
       if (lv.add) level.ents.push(...lv.add.map(e => Object.assign({}, e)));   // 1.6.6: Pro's props and security guards (planned on flat, connected floor beside walls)
+      if (lv.floorRetex) {                                      // 2.0 r2: swap floor textures (the shrine's pale marble -> dark veined stone)
+        const m = lv.floorRetex; level.floor = level.floor.map(t => (t && m[t]) || t);
+        if (m[level.props.floorTex]) level.props = Object.assign({}, level.props, { floorTex: m[level.props.floorTex] });
+      }
       if (lv.track) level.props = Object.assign({}, level.props, { track: lv.track });   // e.g. Jungle Slap for the Minotaur
       if (lv.bossTrack) level.props = Object.assign({}, level.props, { bossTrack: lv.bossTrack });   // 1.6.2: Bass Angel takes over when you meet a boss
       (lv.nudge || []).forEach(n => level.ents.forEach(e => {  // move an entity a little, e.g. the tall Minotaur steps off his throne
