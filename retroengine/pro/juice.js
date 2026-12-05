@@ -289,7 +289,7 @@ export function installJuice(RT, opts) {
       st.hits++; sfx.tick(a.kill);
       ui.hit.classList.toggle('kill', !!a.kill); flash(ui.hit, 'on', a.kill ? 240 : 130);   // white X, red on a kill
       H.sparks(a.x, a.y, a.z, a.kill ? 4 : 7, 0x9ff4ff);        // bright cyan-white impact sparks
-      if (a.kill) kill(a);
+      if (a.kill) { kill(a); G.hitStop = Math.max(G.hitStop || 0, a.boss ? 0.14 : 0.035); }   // 2.0: hit-stop on kills
     } else if (ev === 'hurt') {
       const big = a.dmg >= 14; if (big) sfx.thump();
       if (a.fromX != null) {                                     // red wedge on the side the shot came from
@@ -301,7 +301,7 @@ export function installJuice(RT, opts) {
       sfx.warn(ev === 'boss_roar');
       if (ev === 'boss_roar') callout('CHARGE — SIDESTEP');
     } else if (ev === 'boss_stagger') {
-      sfx.clang(); callout('CORE EXPOSED');
+      sfx.clang(); callout('CORE EXPOSED'); G.hitStop = Math.max(G.hitStop || 0, 0.07);
     } else if (ev === 'boss_phase') {
       sfx.clang(); sfx.thump();
       callout(a.phase === 2 ? 'PHASE 2 · HE CHARGES' : 'PHASE 3 · FINAL FURY');

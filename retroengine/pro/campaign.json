@@ -302,7 +302,19 @@
           "y": 99.5,
           "r": 4.712
         }
-      ]
+      ],
+      "grade": {
+        "_mood": "sterile R&D cold",
+        "tint": "#e6f0ee",
+        "lift": "#0b1a1a",
+        "sat": 0.9,
+        "con": 1.08,
+        "gain": 1.12
+      },
+      "lighting": {
+        "fogTint": "#10201f",
+        "fogTintK": 0.55
+      }
     },
     {
       "slug": "cellblock-yard",
@@ -454,7 +466,19 @@
           "y": 34.5,
           "r": 4.712
         }
-      ]
+      ],
+      "grade": {
+        "_mood": "sodium-lit yard",
+        "tint": "#fff0d8",
+        "lift": "#1a1208",
+        "sat": 0.95,
+        "con": 1.06,
+        "gain": 1
+      },
+      "lighting": {
+        "fogTint": "#2a1d10",
+        "fogTintK": 0.55
+      }
     },
     {
       "slug": "drainworks-overflow",
@@ -564,7 +588,19 @@
           "y": 14.5,
           "r": 0.0
         }
-      ]
+      ],
+      "grade": {
+        "_mood": "sick green outflow",
+        "tint": "#e8f0d0",
+        "lift": "#0d1408",
+        "sat": 0.85,
+        "con": 1.08,
+        "gain": 1
+      },
+      "lighting": {
+        "fogTint": "#121a0c",
+        "fogTintK": 0.55
+      }
     },
     {
       "slug": "plant4-lockdown",
@@ -736,7 +772,19 @@
           "y": 28.5,
           "r": 3.142
         }
-      ]
+      ],
+      "grade": {
+        "_mood": "furnace orange",
+        "tint": "#fff0dc",
+        "lift": "#1e0c04",
+        "sat": 1.05,
+        "con": 1.1,
+        "gain": 1
+      },
+      "lighting": {
+        "fogTint": "#2a1408",
+        "fogTintK": 0.55
+      }
     },
     {
       "slug": "nightwatch-helipad",
@@ -860,7 +908,19 @@
           "y": 32.5,
           "r": 0.0
         }
-      ]
+      ],
+      "grade": {
+        "_mood": "night-blue rooftop",
+        "tint": "#dde6ff",
+        "lift": "#060a18",
+        "sat": 0.9,
+        "con": 1.06,
+        "gain": 1
+      },
+      "lighting": {
+        "fogTint": "#0b1020",
+        "fogTintK": 0.55
+      }
     },
     {
       "slug": "catacomb-relay",
@@ -931,7 +991,19 @@
           "y": 17.5,
           "r": 1.571
         }
-      ]
+      ],
+      "grade": {
+        "_mood": "candle-lit bone vaults",
+        "tint": "#ffe6cc",
+        "lift": "#180806",
+        "sat": 0.9,
+        "con": 1.12,
+        "gain": 1
+      },
+      "lighting": {
+        "fogTint": "#1a0c08",
+        "fogTintK": 0.55
+      }
     },
     {
       "slug": "tower-lobby",
@@ -1971,6 +2043,14 @@
         "fog": 0.9,
         "fogLift": 0.04,
         "_why": "1.6.6: office floors cancel most of the campaign brightness boost so carpet and dark panels read, and the rooms stay a bit grimy."
+      },
+      "grade": {
+        "_mood": "flat corporate daylight",
+        "tint": "#f2f0ea",
+        "lift": "#0c0c0c",
+        "sat": 0.9,
+        "con": 1.06,
+        "gain": 1
       }
     },
     {
@@ -3178,7 +3258,17 @@
         "fixtureRange": 1.0,
         "fog": 0.9,
         "fogLift": 0.04,
-        "_why": "1.6.6: office floors cancel most of the campaign brightness boost so carpet and dark panels read, and the rooms stay a bit grimy."
+        "_why": "1.6.6: office floors cancel most of the campaign brightness boost so carpet and dark panels read, and the rooms stay a bit grimy.",
+        "fogTint": "#12150e",
+        "fogTintK": 0.55
+      },
+      "grade": {
+        "_mood": "flickering fluorescent",
+        "tint": "#eef2e2",
+        "lift": "#0a0f08",
+        "sat": 0.82,
+        "con": 1.06,
+        "gain": 1
       }
     },
     {
@@ -4542,6 +4632,14 @@
         "fog": 0.9,
         "fogLift": 0.04,
         "_why": "1.6.6: office floors cancel most of the campaign brightness boost so carpet and dark panels read, and the rooms stay a bit grimy."
+      },
+      "grade": {
+        "_mood": "warm executive wood",
+        "tint": "#fff0d8",
+        "lift": "#140c06",
+        "sat": 1.0,
+        "con": 1.08,
+        "gain": 1
       }
     },
     {
@@ -4550,10 +4648,13 @@
         "ambient": 1.0,
         "bounce": 0,
         "sun": 1.0,
-        "exposure": 1.0,
+        "exposure": 0.72,
         "fog": 1.0,
         "fogLift": 0,
-        "_why": "1.6.4: the white marble shrine is already bright: it keeps its own daylight (only the fixtures, the light around you and the glows get the boost), so it never washes out"
+        "_why": "1.6.4: the white marble shrine is already bright: it keeps its own daylight (only the fixtures, the light around you and the glows get the boost), so it never washes out",
+        "fogTint": "#2a1010",
+        "fogTintK": 0.8,
+        "_why2": "2.0: the white marble no longer blows out under the post stack: exposure 0.72, bloom only on the brightest highlights."
       },
       "file": "marble-shrine.retro",
       "name": "10 · The Marble Shrine",
@@ -4590,7 +4691,19 @@
           "_why": "the Meshy Minotaur is 2.9 tall and stands in an A-pose, so he waits in front of the throne instead of inside it"
         }
       ],
-      "track": "pro_jungle_slap"
+      "track": "pro_jungle_slap",
+      "grade": {
+        "_mood": "bleached marble, blood shadows",
+        "tint": "#f2d8cc",
+        "lift": "#1a0405",
+        "sat": 1.0,
+        "con": 1.2,
+        "gain": 0.84,
+        "vig": 0.6,
+        "th": 0.9,
+        "bloom": 0.3,
+        "liftK": 0.06
+      }
     }
   ],
   "ending": {
@@ -5076,5 +5189,6 @@
       }
     }
   },
-  "_about10": "1.6.6: ten chapters. Saves store the map slug, so an old save still opens the right chapter after the three office floors were inserted."
+  "_about10": "1.6.6: ten chapters. Saves store the map slug, so an old save still opens the right chapter after the three office floors were inserted.",
+  "_post": "2.0: DMB Tech 1 1.4.0 post stack (bloom on emissives and muzzle flashes, ACES, per-chapter colour grade, vignette, light film grain, a touch of edge chromatic aberration) and wall-base AO + grime. Each chapter has its own grade (tint, shadow lift, saturation, contrast) and fog tint for a distinct mood. Off on the Low quality setting."
 }

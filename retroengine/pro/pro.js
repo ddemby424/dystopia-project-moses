@@ -127,6 +127,8 @@ function startAt(index) {
     pack: CFG.pack || { inventory: false, regen: false },    // 1.6.3: points / score only (campaign.json can turn regen or the Pack on)
     safeSpawn: CFG.safeSpawn || { grace: 4 },                 // 1.6.3: start every chapter out of sight with a short "get ready" window
     toughness: CFG.toughness || null,                         // 1.6.4: Pro's harder campaign (HP / damage / fire rate / reactions, ramping per chapter)
+    post: { grade: CFG.levels[index].grade || null }, wallAO: true,
+    perLevel: i => ({ lighting: CFG.lighting ? Object.assign({}, CFG.lighting, (CFG.levels[i] || {}).lighting || {}) : null, grade: (CFG.levels[i] || {}).grade || null }),   // 2.0: chapter 7's lighting also applies when you walk in from chapter 6   // 2.0: DMB Tech 1 1.4.0 post stack + wall-base AO (Low quality turns the post stack off)
     lighting: CFG.lighting ? Object.assign({}, CFG.lighting, CFG.levels[index].lighting || {}) : null,   // 1.6.4: brighter ambient, bounce, fixtures and glowing accents (a chapter can tune its own)
     pauseExtras: [{ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App' }],
     onMenu: id => { if (id === 'install') installClick(); },
@@ -358,6 +360,8 @@ function startAtMp(index, extra) {
     pack: CFG.pack || { inventory: false, regen: false },
     safeSpawn: CFG.safeSpawn || { grace: 4 },
     toughness: CFG.toughness || null,
+    post: { grade: lv.grade || null }, wallAO: true,
+    perLevel: i => ({ lighting: CFG.lighting ? Object.assign({}, CFG.lighting, (CFG.levels[i] || {}).lighting || {}) : null, grade: (CFG.levels[i] || {}).grade || null }),
     lighting: CFG.lighting ? Object.assign({}, CFG.lighting, lv.lighting || {}) : null,
     pauseExtras: [{ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App' }],
     onMenu: id => { if (id === 'install') installClick(); },

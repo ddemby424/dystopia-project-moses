@@ -2185,6 +2185,22 @@ function makeSky(key) {
 /* ---------- Build all static level geometry ----------
    Thousands of identical boxes are drawn with InstancedMesh: ONE draw call
    for every wall that shares a texture. That keeps phones fast. */
+// 1.4.0: baked-style ambient occlusion + a grime band where every wall meets the floor (and a soft dark lip under the ceiling).
+// Opt-in per game (opts.wallAO); walls only (floors and ceilings keep the shared material). One extra multiply per pixel.
+let WALL_AO = 0; const aoCache = {};
+function aoWallMat(tex, wh) {
+  const base = getMaterial(tex), key = base.uuid + '|' + wh;
+  if (aoCache[key]) return aoCache[key];
+  const m = base.clone(); m.userData = Object.assign({}, base.userData);
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying float vAoY;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vAoY = transformed.y + ' + (wh / 2).toFixed(3) + ';');
+    sh.fragmentShader = 'varying float vAoY;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>',
+      'float aoK = smoothstep(0.0, 0.42, vAoY);\n  gl_FragColor.rgb *= mix(0.4, 1.0, aoK) * mix(vec3(0.74, 0.66, 0.54), vec3(1.0), smoothstep(0.0, 0.16, vAoY));\n' +
+      '  gl_FragColor.rgb *= 1.0 - 0.32 * smoothstep(' + (wh - 0.16).toFixed(3) + ', ' + wh.toFixed(3) + ', vAoY);\n#include <tonemapping_fragment>');
+  };
+  m.customProgramCacheKey = () => 'wallAO' + wh.toFixed(3);
+  return (aoCache[key] = m);
+}
 function buildLevelMeshes(L, group) {
   const W = L.w, H = L.h, wh = L.props.wallH, P = L.props;
   const isWallCell = (x, y) => x < 0 || y < 0 || x >= W || y >= H || (L.wall[y * W + x] && !L.kind[y * W + x]);
@@ -2209,7 +2225,7 @@ function buildLevelMeshes(L, group) {
   Object.keys(groups).forEach(key => {
     const [type, tex] = key.split('|'), cells = groups[key];
     const geo = type === 'w' ? wallGeo : type === 'f' ? floorGeo : type === 'c' ? ceilGeo : riseGeo;
-    const mesh = new THREE.InstancedMesh(geo, getMaterial(tex), cells.length);
+    const mesh = new THREE.InstancedMesh(geo, type === 'w' && WALL_AO ? aoWallMat(tex, wh) : getMaterial(tex), cells.length);
     cells.forEach((i, n) => {
       const x = i % W, y = (i / W) | 0;
       pos.set(x + 0.5, type === 'w' ? wh / 2 : type === 'c' ? wh : 0, y + 0.5); sc.set(1, type === 'r' ? Math.max(0.02, L.fh[i]) : 1, 1);
@@ -2230,6 +2246,70 @@ function scaleBoxSideUV(geo, h) {
    element. Returns a handle with destroy(). Used by the editor's
    Playtest button AND by exported standalone games.
    ===================================================================== */
+/* ---------- 1.4.0 post-process stack (opt-in: opts.post) ----------
+   The scene renders into an 8-bit sRGB target (ACES tone mapping is still the renderer's), then:
+   bright pass -> two quarter-res blur passes (bloom on emissives, muzzle flashes, energy shots) ->
+   one composite pass: bloom add, colour grade (tint / lift / gain / saturation / contrast), vignette, light film grain and a
+   touch of chromatic aberration at the edges. About 4 cheap passes; off on the Low quality tier. */
+function makePost(renderer) {
+  const V = new THREE.Vector2(), mk = (w, h) => new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false });
+  const main = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
+  main.texture.encoding = THREE.sRGBEncoding;
+  const A = mk(1, 1), B = mk(1, 1);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene();
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const VS = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const quad = new THREE.Mesh(geo); quad.frustumCulled = false; scene.add(quad);
+  const bright = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, th: { value: 0.72 } }, vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: 'uniform sampler2D t; uniform float th; varying vec2 vUv; void main() { vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(th, th + 0.22, l), 1.0); }' });
+  const blur = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2() } }, vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: 'uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main() { vec3 c = texture2D(t, vUv).rgb * 0.227;' +
+      ' c += (texture2D(t, vUv + d * 1.385).rgb + texture2D(t, vUv - d * 1.385).rgb) * 0.316; c += (texture2D(t, vUv + d * 3.231).rgb + texture2D(t, vUv - d * 3.231).rgb) * 0.070; gl_FragColor = vec4(c, 1.0); }' });
+  const comp = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: VS,
+    uniforms: { t: { value: main.texture }, tb: { value: A.texture }, bloom: { value: 0.85 }, tint: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: new THREE.Vector3(0, 0, 0) },
+      gain: { value: 1 }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.45 }, grain: { value: 0.035 }, ca: { value: 0.006 }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, flash: { value: new THREE.Vector3(0, 0, 0) } },
+    fragmentShader: `uniform sampler2D t, tb; uniform float bloom, gain, sat, con, vig, grain, ca, time; uniform vec3 tint, lift, flash; uniform vec2 res; varying vec2 vUv;
+      void main() {
+        vec2 d = vUv - 0.5; float r2 = dot(d, d);
+        vec3 c = vec3(texture2D(t, vUv - d * ca * r2 * 4.0).r, texture2D(t, vUv).g, texture2D(t, vUv + d * ca * r2 * 4.0).b);
+        c += texture2D(tb, vUv).rgb * bloom;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = mix(vec3(l), c, sat);
+        c = (c - 0.5) * con + 0.5;
+        c = c * tint * gain + lift * (1.0 - c);
+        c *= 1.0 - vig * smoothstep(0.08, 0.5, r2);
+        c += flash;
+        float n = fract(sin(dot(floor(vUv * res) + fract(time) * 97.0, vec2(12.9898, 78.233))) * 43758.5453);
+        c += (n - 0.5) * grain;
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+      }` });
+  let w = 0, h = 0;
+  function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(scene, cam); }
+  return {
+    comp: comp.uniforms,
+    setGrade(g) {
+      g = g || {}; const U = comp.uniforms, hx = (v, def) => { const c = new THREE.Color(v || def); return new THREE.Vector3(c.r, c.g, c.b); };
+      U.tint.value.copy(hx(g.tint, '#ffffff')); U.lift.value.copy(hx(g.lift, '#000000')).multiplyScalar(g.liftK != null ? +g.liftK : 0.04);
+      U.gain.value = g.gain != null ? +g.gain : 1; U.sat.value = g.sat != null ? +g.sat : 1; U.con.value = g.con != null ? +g.con : 1.06;
+      U.vig.value = g.vig != null ? +g.vig : 0.45; U.bloom.value = g.bloom != null ? +g.bloom : 0.85; bright.uniforms.th.value = g.th != null ? +g.th : 0.72;
+    },
+    begin() {
+      renderer.getDrawingBufferSize(V);
+      if (V.x !== w || V.y !== h) { w = V.x; h = V.y; main.setSize(w, h); const qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2); A.setSize(qw, qh); B.setSize(qw, qh); comp.uniforms.res.value.set(w, h); }
+      renderer.setRenderTarget(main);
+    },
+    end(time) {
+      bright.uniforms.t.value = main.texture; pass(bright, A);
+      for (let k = 0; k < 2; k++) {
+        blur.uniforms.t.value = A.texture; blur.uniforms.d.value.set((k + 1) / A.width, 0); pass(blur, B);
+        blur.uniforms.t.value = B.texture; blur.uniforms.d.value.set(0, (k + 1) / A.height); pass(blur, A);
+      }
+      comp.uniforms.time.value = time; pass(comp, null);
+    },
+    dispose() { [main, A, B].forEach(r => r.dispose()); [bright, blur, comp].forEach(m => m.dispose()); geo.dispose(); }
+  };
+}
+
 function play(container, project, opts) {
   opts = opts || {};
   injectCss();
@@ -2240,11 +2320,13 @@ function play(container, project, opts) {
   // file:// pages can't fetch local files, so fall back to the hosted copy of the asset pack.
   const assetBase = opts.assetBase !== undefined ? opts.assetBase : (project.assetBase || (location.protocol === 'file:' ? HOSTED_BASE : ''));
   const usePack = opts.assets !== false && project.useAssetPack !== false && !!THREE.GLTFLoader;
+  let POST = null;                                               // 1.4.0 post stack (built on first use)
+  WALL_AO = opts.wallAO ? 1 : 0;                                // 1.4.0: wall-base AO + grime for this game's levels
   const DIFF = { easy: { hp: 0.75, dmg: 0.55, cd: 1.35, speed: 0.9, react: 1.5, flank: 0.15 }, normal: { hp: 1, dmg: 1, cd: 1, speed: 1, react: 1, flank: 0.4 }, hard: { hp: 1.3, dmg: 1.45, cd: 0.72, speed: 1.15, react: 0.6, flank: 0.65 } };
   // 1.3.4: opts.toughness = a host's own difficulty on top of the player's setting (Pro uses it; the editor passes none).
   //   { hp, dmg, cd, speed, react, flank: multipliers (flank adds), perChapter: { hp, dmg, cd, ... } added per chapter index, bossHp: boss HP multiplier instead of hp }
   let curLevel = 0; const _dc = {};
-  const FIXI = (opts.lighting && opts.lighting.fixtures) || 1, FIXR = (opts.lighting && opts.lighting.fixtureRange) || 1;   // 1.3.4: room fixtures
+  let FIXI = (opts.lighting && opts.lighting.fixtures) || 1, FIXR = (opts.lighting && opts.lighting.fixtureRange) || 1;   // 1.3.4: room fixtures
   const diff = () => {
     const b = DIFF[S.difficulty] || DIFF.normal, T = opts.toughness; if (!T) return b;
     const key = S.difficulty + '|' + curLevel; if (_dc[key]) return _dc[key];
@@ -2408,11 +2490,17 @@ function play(container, project, opts) {
   /* ---------- level loading ---------- */
   function loadLevel(index, keepInventory) {
     curLevel = index | 0;                                         // 1.3.4: toughness ramps per chapter
+    if (opts.perLevel) {                                          // 1.4.0: a host's per-level lighting + colour grade, also when "Next level" keeps the same run
+      const o = opts.perLevel(curLevel) || {};
+      if (o.lighting !== undefined) { opts.lighting = o.lighting; FIXI = (opts.lighting && opts.lighting.fixtures) || 1; FIXR = (opts.lighting && opts.lighting.fixtureRange) || 1; }
+      if (o.grade !== undefined && opts.post) { opts.post.grade = o.grade; if (POST) POST.setGrade(o.grade); }
+    }
     if (G) disposeLevel();
     const L = levels[clamp(index, 0, levels.length - 1)], W = L.w, Hh = L.h, P = L.props;
     const scene = new THREE.Scene();
     const LXo = opts.lighting || {}, fogC = new THREE.Color(P.fogColor);   // 1.3.4: lighting.fog thins the fog (see further), fogLift lifts its colour a touch
     if (LXo.fogLift) fogC.lerp(new THREE.Color(P.ambient || '#808080'), Math.min(0.6, +LXo.fogLift));
+    if (LXo.fogTint) fogC.lerp(new THREE.Color(LXo.fogTint), Math.min(1, LXo.fogTintK != null ? +LXo.fogTintK : 0.6));   // 1.4.0: per-chapter fog colour
     scene.fog = new THREE.FogExp2(fogC, P.fog * (LXo.fog != null ? +LXo.fog : 1));
     scene.background = fogC.clone();
     const world = new THREE.Group(); scene.add(world);
@@ -3091,7 +3179,7 @@ function play(container, project, opts) {
   function damagePlayer(dmg, fromX, fromY) {
     if (G.graceT > 0) return;                                    // 1.3.3: get-ready window: nothing can hurt you yet
     if (opts.coop && G.combat === false) return;                 // 1.3.3 co-op: no enemy damage until the room's FIGHT!
-    buzz(dmg >= 25 ? 60 : 25);
+    buzz(dmg >= 25 ? 60 : 25); G.hurtFx = Math.min(1, (G.hurtFx || 0) + dmg / 30);   // 1.4.0: post-stack red pulse
     if (state !== 'playing') return;
     G.lastHurt = G.time;                                         // 1.3.3: regen waits this long after the last hit
     if (G.armor > 0) { const absorb = Math.min(G.armor, dmg * 0.4); G.armor -= absorb; dmg -= absorb; }
@@ -4389,10 +4477,19 @@ function play(container, project, opts) {
     if (wm.userData.flash.visible && G.recoil < 0.7) wm.userData.flash.visible = false;
     if (wm.userData.glowMats) { const gk = G.recoil * 0.2; wm.userData.glowMats.forEach(m => m.emissive.setRGB(0.1 * gk, 0.6 * gk, 0.8 * gk)); }  // cyan glow fades with the recoil
     wMuzzle.position.set(0.16 * side, -0.12, -0.7);
+    const PF = postOn();
+    if (PF) PF.begin();
     renderer.clear();
     renderer.render(G.scene, camera);
     renderer.clearDepth();
     renderer.render(wScene, wCam);
+    if (PF) { const hk = Math.max(0, Math.min(1, G.hurtFx || 0)); PF.comp.flash.value.set(0.22 * hk, 0, 0); G.hurtFx = Math.max(0, hk - dt * 3); PF.end(time); }
+  }
+  // 1.4.0 post stack: on for Medium / High when the host asks for it (opts.post), never on Low. Grade comes from opts.post.grade.
+  function postOn() {
+    if (!opts.post || Q() === QUALITY.low) return null;
+    if (!POST) { try { POST = makePost(renderer); POST.setGrade(opts.post.grade); } catch (e) { opts.post = null; return null; } }
+    return POST;
   }
 
   /* ---------- HUD ---------- */
@@ -4698,7 +4795,8 @@ function play(container, project, opts) {
   function frame(now) {
     if (destroyed) return;
     raf = requestAnimationFrame(frame);
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   // 1.3.4: never negative (begin() stamps last after this frame started: slow phones got an orange / red haze)
+    let dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+    if (G && G.hitStop > 0) { G.hitStop -= dt; dt *= 0.08; }        // 1.4.0: hit-stop, a few frames of near-freeze on a big hit   // 1.3.4: never negative (begin() stamps last after this frame started: slow phones got an orange / red haze)
     const time = now / 1000;
     if (G && state === 'playing') {
       G.time += dt;
@@ -4753,7 +4851,7 @@ function play(container, project, opts) {
       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
       window.removeEventListener('resize', resize); window.removeEventListener('orientationchange', onOrient); if (window.visualViewport) window.visualViewport.removeEventListener('resize', onOrient); if (FS.el()) FS.exit(); document.removeEventListener('pointerlockchange', onLockChange); document.removeEventListener('visibilitychange', onVis);
       if (ro) ro.disconnect(); if (document.pointerLockElement) document.exitPointerLock();
-      if (G) disposeLevel(); renderer.dispose(); try { renderer.forceContextLoss(); } catch (e) {}
+      if (G) disposeLevel(); if (POST) { POST.dispose(); POST = null; } renderer.dispose(); try { renderer.forceContextLoss(); } catch (e) {}
       root.remove();
     }
   };
