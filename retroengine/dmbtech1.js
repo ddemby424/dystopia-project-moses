@@ -1,5 +1,5 @@
 /* =====================================================================
-   DMB Tech 1 v1.5.1 — standalone first-person engine for the browser.
+   DMB Tech 1 v1.5.2 — standalone first-person engine for the browser.
    ES module. Peer dependency: Three.js r128 (do not bundle).
    See README.md for the public API, .retro format, and import map.
    DMB Tech 1 — Darcy D. Demby, Chief Software Architect,
@@ -11,11 +11,11 @@ import { SkeletonUtils } from 'three/addons/utils/SkeletonUtils.js';
 // Module namespace objects are immutable; the runtime attaches loaders on THREE like the classic build did.
 const THREE = Object.assign({}, THREE_NS, { GLTFLoader, SkeletonUtils });
 
-export const VERSION = '1.5.1';
+export const VERSION = '1.5.2';
 
 export function createRuntime() {
 'use strict';
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 const EYE = 0.62;            // eye height above the floor
 const PLAYER_R = 0.22;       // player collision radius (in cells)
 // Remote players: body height to match a real player's eye (EYE / 0.73, the Doom view-to-body ratio),
@@ -625,11 +625,11 @@ function paintTexture(id, S) {
   }
   // 3) final grime pass: darken with large-scale noise so nothing looks clean & plastic
   // Clean lab / office / med-bay materials skip this so well-lit rooms stay bright.
-  if (!def.clean) {
+  if (!def.clean && TEX_GRIME > 0) {
   const im2 = c.getImageData(0, 0, S, S), e = im2.data;
   for (let i = 0; i < S * S; i++) {
     if (e[i * 4 + 3] < 8) continue;
-    const y = (i / S) | 0, k = 0.82 + n1[(i + S * 7) % (S * S)] * 0.28 - (y / S) * 0.06;
+    const y = (i / S) | 0, k = 1 - (1 - (0.82 + n1[(i + S * 7) % (S * S)] * 0.28 - (y / S) * 0.06)) * TEX_GRIME;
     e[i * 4] *= k; e[i * 4 + 1] *= k; e[i * 4 + 2] *= k;
   }
   c.putImageData(im2, 0, 0);
@@ -655,6 +655,9 @@ function normalFromCanvas(cv, strength) {
 }
 
 const texCache = {}, matCache = {};
+// 1.5.2: grime strength for painted textures (1 = as before). Changing it repaints: the caches are cleared.
+let TEX_GRIME = 1;
+function setTexGrime(k) { k = Math.max(0, Math.min(1, isFinite(k) ? k : 1)); if (k === TEX_GRIME) return; TEX_GRIME = k; for (const c of [texCache, matCache, aoCache]) for (const key of Object.keys(c)) delete c[key]; grimeTexture = null; }
 function getTexCanvases(id, size) {
   const key = id + '@' + size;
   if (!texCache[key]) texCache[key] = paintTexture(TEX_DEFS[id] ? id : 'concrete', size);
@@ -1320,7 +1323,12 @@ const PLAYER_MODELS = {
   pro_cyan:    { id: 'pro_cyan',    name: 'Pro · Cyan',    src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#19c8ff', suit: '#19c8ff', suitMix: 0.78, thumb: 'pro/assets/thumbs/pro_cyan.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
   pro_crimson: { id: 'pro_crimson', name: 'Pro · Crimson', src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#ff2b3a', suit: '#ff2b3a', suitMix: 0.8, thumb: 'pro/assets/thumbs/pro_crimson.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
   pro_gold:    { id: 'pro_gold',    name: 'Pro · Gold',    src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#ffb21e', suit: '#ffb21e', suitMix: 0.78, thumb: 'pro/assets/thumbs/pro_gold.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
-  pro_emerald: { id: 'pro_emerald', name: 'Pro · Emerald', src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#22d46e', suit: '#22d46e', suitMix: 0.75, thumb: 'pro/assets/thumbs/pro_emerald.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' }
+  pro_emerald: { id: 'pro_emerald', name: 'Pro · Emerald', src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#22d46e', suit: '#22d46e', suitMix: 0.75, thumb: 'pro/assets/thumbs/pro_emerald.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
+  // 2.1: four more suit colours, same Pro suit, so a bigger group can tell players apart.
+  pro_violet:  { id: 'pro_violet',  name: 'Pro · Violet',  src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#a56bff', suit: '#a56bff', suitMix: 0.78, thumb: 'pro/assets/thumbs/pro_violet.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
+  pro_orange:  { id: 'pro_orange',  name: 'Pro · Orange',  src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#ff7a1a', suit: '#ff7a1a', suitMix: 0.78, thumb: 'pro/assets/thumbs/pro_orange.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
+  pro_cobalt:  { id: 'pro_cobalt',  name: 'Pro · Cobalt',  src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#3d6bff', suit: '#3d6bff', suitMix: 0.78, thumb: 'pro/assets/thumbs/pro_cobalt.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' },
+  pro_white:   { id: 'pro_white',   name: 'Pro · White',   src: 'pro/assets/pro_suit.glb', h: 1.38, tintColor: '#e8eef5', suit: '#e8eef5', suitMix: 0.55, thumb: 'pro/assets/thumbs/pro_white.webp', pro: true, license: 'Pro suit · DembySoftwareSystems' }
 };
 
 const ASSET_PACK = {
@@ -1464,13 +1472,13 @@ function applyMetalMaps(root, base) {
 }
 let _energyTime = { value: 0 };
 function applyEnergyLook(root, holder) {
-  // Deep electric-blue/violet body, white-hot core, animated crackle, fresnel rim, branching arcs.
+  // 1.5.2: deep electric-blue body, white-hot core, blue-white crackle and arcs (was violet; real arcs read blue-white), fresnel rim.
   root.traverse(o => {
     if (!o.isMesh || !o.material) return;
     const one = m => {
       const n = (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) ? m.clone() : new THREE.MeshStandardMaterial();
       n.map = null; n.normalMap = null; n.roughnessMap = null; n.metalnessMap = null; n.emissiveMap = null;
-      n.color = new THREE.Color(0x0a0618); n.emissive = new THREE.Color(0x1a0a6a);
+      n.color = new THREE.Color(0x040a18); n.emissive = new THREE.Color(0x0a2c6e);
       n.emissiveIntensity = 0.55; n.metalness = 0.08; n.roughness = 0.42;
       n.transparent = false; n.opacity = 1;
       n.onBeforeCompile = sh => {
@@ -1494,26 +1502,37 @@ function applyEnergyLook(root, holder) {
             'float c = abs(sin((p.x + p.z) * 0.95 + t * 7.4 + sin(p.y * 3.1)));',
             'float eBolt = pow(exp(-a * 18.0), 1.5) + 0.5 * pow(exp(-b * 20.0), 1.5) + 0.35 * pow(exp(-c * 22.0), 1.5);',
             'float eFlick = 0.4 + 0.6 * step(0.42, fract(sin(dot(floor(p + t * 5.0), vec3(12.9, 78.2, 37.1))) * 43758.5));',
-            'vec3 eCol = vec3(0.05, 0.025, 0.18);',
-            'eCol += eCore * vec3(0.8, 0.9, 1.0) * 0.7;',
-            'eCol += min(eBolt, 1.0) * eFlick * vec3(0.75, 0.85, 1.0) * 0.8;',
-            'eCol += eRim * vec3(0.25, 0.5, 1.0) * 0.85;',
+            'vec3 eCol = vec3(0.008, 0.022, 0.075);',
+            'eCol += eCore * vec3(0.7, 0.86, 1.0) * 0.42;',
+            'eCol += min(eBolt, 1.0) * eFlick * mix(vec3(0.3, 0.68, 1.0), vec3(1.0), eFlick * eFlick) * 1.3;',
+            'eCol += eRim * vec3(0.3, 0.7, 1.0) * 0.8;',
             'gl_FragColor.rgb = eCol;'
           ].join('\n'));
       };
-      n.customProgramCacheKey = () => 'energyDemon137c'; n.needsUpdate = true; return n;
+      n.customProgramCacheKey = () => 'energyDemon152'; n.needsUpdate = true; return n;
     };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
   });
-  const light = new THREE.PointLight(0x3a5bff, 2.4, 5.2, 2); light.position.set(0, 0.7, 0); root.add(light);
-  const arcs = [], cols = [0xe8f3ff, 0xb8a0ff, 0x6eb8ff];
+  const light = new THREE.PointLight(0x4aa8ff, 2.4, 5.2, 2); light.position.set(0, 0.7, 0); root.add(light);
+  const arcs = [], cols = [0xffffff, 0x8fd0ff, 0x3f9bff];   // 1.5.2: white-hot, ice blue, electric blue (no violet)
   for (let i = 0; i < 12; i++) {
     const pos = new Float32Array(27), geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: cols[i % 3], transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-    root.add(line); arcs.push({ geo, pos, line, ph: Math.random() * 6, fork: i >= 8 });
+    root.add(line);
+    // 1.5.2: a soft blue-white glow rides along every arc (Points sharing the arc's own buffer: no extra updates, one draw each)
+    const glow = new THREE.Points(geo, new THREE.PointsMaterial({ color: i % 3 === 0 ? 0xcfe9ff : 0x4aa8ff, size: i % 3 === 0 ? 0.09 : 0.16, map: arcGlowTex(), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+    root.add(glow);
+    arcs.push({ geo, pos, line, glow, ph: Math.random() * 6, fork: i >= 8 });
   }
   holder.userData.energy = { light, arcs, t: 0 };
+}
+let _arcGlow = null;
+function arcGlowTex() {                                          // 1.5.2: tiny radial glow for the energy soldiers' arcs (made once)
+  if (_arcGlow) return _arcGlow;
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(160,215,255,0.8)'); g.addColorStop(1, 'rgba(40,110,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 32, 32); _arcGlow = new THREE.CanvasTexture(c); return _arcGlow;
 }
 function writeEnergyBolt(pos, h0, h1, ph, t, fork) {
   const n = pos.length / 3;
@@ -1532,13 +1551,13 @@ function updateEnergy(holder, dt, dead) {
   const fx = holder && holder.userData && holder.userData.energy; if (!fx) return;
   fx.t += dt; _energyTime.value = fx.t;
   const flick = 0.65 + 0.35 * Math.sin(fx.t * 37) + 0.2 * Math.sin(fx.t * 71);
-  fx.light.intensity = dead ? 0 : 1.4 + 1.8 * Math.max(0, flick - 0.35);
+  fx.light.intensity = dead ? 0 : 1.6 + 2.4 * Math.max(0, flick - 0.35);   // 1.5.2: the crackle flickers the floor blue-white
   fx.arcs.forEach((a, i) => {
-    if (dead) { a.line.visible = false; return; }
+    if (dead) { a.line.visible = false; if (a.glow) a.glow.visible = false; return; }
     const cycle = (fx.t * (a.fork ? 16 : 11) + a.ph) % 1;
     const on = a.fork ? cycle > 0.62 : cycle > 0.28;
-    a.line.visible = on; if (!on) return;
-    a.line.material.opacity = 0.55 + 0.45 * flick;
+    a.line.visible = on; if (a.glow) a.glow.visible = on; if (!on) return;
+    a.line.material.opacity = 0.55 + 0.45 * flick; if (a.glow) a.glow.material.opacity = 0.5 + 0.5 * flick;
     const h0 = a.fork ? 0.2 + (i * 0.11 % 0.55) : 0.04 + ((i * 0.17 + fx.t * 0.35) % 0.28);
     writeEnergyBolt(a.pos, h0, Math.min(1.08, h0 + (a.fork ? 0.5 : 0.9)), a.ph, fx.t, a.fork);
     a.geo.attributes.position.needsUpdate = true;
@@ -2226,18 +2245,18 @@ function makeSky(key) {
    for every wall that shares a texture. That keeps phones fast. */
 // 1.4.0: baked-style ambient occlusion + a grime band where every wall meets the floor (and a soft dark lip under the ceiling).
 // Opt-in per game (opts.wallAO); walls only (floors and ceilings keep the shared material). One extra multiply per pixel.
-let WALL_AO = 0; const aoCache = {};
+let WALL_AO = 0; const aoCache = {};   // 1.5.2: WALL_AO 2 = 'soft' (lighter base shadow, neutral tint: a cleaner, less grimy look)
 function aoWallMat(tex, wh) {
-  const base = getMaterial(tex), key = base.uuid + '|' + wh;
+  const soft = WALL_AO === 2, base = getMaterial(tex), key = base.uuid + '|' + wh + '|' + WALL_AO;
   if (aoCache[key]) return aoCache[key];
   const m = base.clone(); m.userData = Object.assign({}, base.userData);
   m.onBeforeCompile = sh => {
     sh.vertexShader = 'varying float vAoY;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vAoY = transformed.y + ' + (wh / 2).toFixed(3) + ';');
     sh.fragmentShader = 'varying float vAoY;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>',
-      'float aoK = smoothstep(0.0, 0.42, vAoY);\n  gl_FragColor.rgb *= mix(0.4, 1.0, aoK) * mix(vec3(0.74, 0.66, 0.54), vec3(1.0), smoothstep(0.0, 0.16, vAoY));\n' +
+      'float aoK = smoothstep(0.0, 0.42, vAoY);\n  gl_FragColor.rgb *= mix(' + (soft ? '0.62' : '0.4') + ', 1.0, aoK) * mix(' + (soft ? 'vec3(0.86, 0.87, 0.9)' : 'vec3(0.74, 0.66, 0.54)') + ', vec3(1.0), smoothstep(0.0, 0.16, vAoY));\n' +
       '  gl_FragColor.rgb *= 1.0 - 0.32 * smoothstep(' + (wh - 0.16).toFixed(3) + ', ' + wh.toFixed(3) + ', vAoY);\n#include <tonemapping_fragment>');
   };
-  m.customProgramCacheKey = () => 'wallAO' + wh.toFixed(3);
+  m.customProgramCacheKey = () => 'wallAO' + wh.toFixed(3) + (soft ? 's' : '');
   return (aoCache[key] = m);
 }
 function buildLevelMeshes(L, group) {
@@ -2333,6 +2352,7 @@ function makePost(renderer) {
       U.tint.value.copy(hx(g.tint, '#ffffff')); U.lift.value.copy(hx(g.lift, '#000000')).multiplyScalar(g.liftK != null ? +g.liftK : 0.04);
       U.gain.value = g.gain != null ? +g.gain : 1; U.sat.value = g.sat != null ? +g.sat : 1; U.con.value = g.con != null ? +g.con : 1.06;
       U.gam.value = g.gam != null ? +g.gam : 1; U.hi.value = g.hi != null ? +g.hi : 0; U.vig.value = g.vig != null ? +g.vig : 0.45; U.bloom.value = g.bloom != null ? +g.bloom : 0.85; bright.uniforms.th.value = g.th != null ? +g.th : 0.72;
+      U.grain.value = g.grain != null ? +g.grain : 0.035; U.ca.value = g.ca != null ? +g.ca : 0.006;   // 1.5.2: a host can calm the film grain and edge fringing (Pro's cleaner look)
     },
     begin() {
       renderer.getDrawingBufferSize(V);
@@ -2362,7 +2382,8 @@ function play(container, project, opts) {
   const assetBase = opts.assetBase !== undefined ? opts.assetBase : (project.assetBase || (location.protocol === 'file:' ? HOSTED_BASE : ''));
   const usePack = opts.assets !== false && project.useAssetPack !== false && !!THREE.GLTFLoader;
   let POST = null;                                               // 1.4.0 post stack (built on first use)
-  WALL_AO = opts.wallAO ? 1 : 0;                                // 1.4.0: wall-base AO + grime for this game's levels
+  WALL_AO = opts.wallAO === 'soft' ? 2 : (opts.wallAO ? 1 : 0); // 1.4.0: wall-base AO + grime for this game's levels (1.5.2: 'soft' = cleaner)
+  setTexGrime(opts.grime != null ? +opts.grime : 1);             // 1.5.2: a host can lighten the painted grime on every texture (Pro: cleaner sci-fi)
   const DIFF = { easy: { hp: 0.75, dmg: 0.55, cd: 1.35, speed: 0.9, react: 1.5, flank: 0.15 }, normal: { hp: 1, dmg: 1, cd: 1, speed: 1, react: 1, flank: 0.4 }, hard: { hp: 1.3, dmg: 1.45, cd: 0.72, speed: 1.15, react: 0.6, flank: 0.65 } };
   // 1.3.4: opts.toughness = a host's own difficulty on top of the player's setting (Pro uses it; the editor passes none).
   //   { hp, dmg, cd, speed, react, flank: multipliers (flank adds), perChapter: { hp, dmg, cd, ... } added per chapter index, bossHp: boss HP multiplier instead of hp }
@@ -4659,7 +4680,7 @@ function play(container, project, opts) {
       const l = act[i];
       if (!l) { pl.intensity = 0; return; }
       pl.position.set(l.x, l.z, l.y); pl.color.copy(l.color); pl.distance = l.radius * FIXR;
-      let k = Math.min(l.intensity, 2.2) * 1.45 * FIXI;   // (1.3.4: opts.lighting.fixtures / fixtureRange)   // capped: close-up walls never blow out to white
+      let k = Math.min(Math.min(l.intensity, 2.2) * 1.45 * FIXI, (opts.lighting && opts.lighting.fixtureMax) || 99);   // 1.5.2: lighting.fixtureMax caps the brightest fixtures only (Pro's shrine marble)   // (1.3.4: opts.lighting.fixtures / fixtureRange)   // capped: close-up walls never blow out to white
       if (l.flicker) { const f = Math.sin(time * 13 + l.seed) * Math.sin(time * 7.3 + l.seed * 2); k *= f > 0.75 ? 0.25 : 0.85 + f * 0.15; }
       pl.intensity = k;
     });
@@ -4838,9 +4859,10 @@ function play(container, project, opts) {
 
   /* ---------- menus ---------- */
   function characterPickerHtml() {
-    const cur = PLAYER_MODELS[S.playerModel] ? S.playerModel : 'george';
-    return '<div class="dfg-char-label">Player model <span>how others see you · models load when used</span></div><div class="dfg-chars">' +
-      Object.keys(PLAYER_MODELS).filter(id => !PLAYER_MODELS[id].pro || id === cur).map(id => {   // 1.3.3: Pro suits live in Pro's lobby
+    const proGame = opts.gameName === 'Pro';
+    const cur = PLAYER_MODELS[S.playerModel] ? S.playerModel : (proGame ? 'pro_cyan' : 'george');
+    return '<div class="dfg-char-label">' + (proGame ? 'Suit colour' : 'Player model') + ' <span>how others see you · models load when used</span></div><div class="dfg-chars">' +
+      Object.keys(PLAYER_MODELS).filter(id => proGame ? !!PLAYER_MODELS[id].pro : (!PLAYER_MODELS[id].pro || id === cur)).map(id => {   // 2.1: Pro settings offer the suit colours, not the old arena mechs
         const d = PLAYER_MODELS[id];
         return `<button type="button" class="dfg-char${id === cur ? ' on' : ''}" style="--tint:${d.tintColor}" data-a="pickchar" data-id="${id}"><span class="dfg-char-sw" style="background:${d.tintColor}"></span><b>${esc(d.name)}</b><i>${esc(d.license || 'CC0 1.0')}</i></button>`;
       }).join('') + '</div>';

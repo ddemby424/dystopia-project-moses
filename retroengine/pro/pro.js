@@ -1,18 +1,44 @@
 // PRO — a standalone game built with DMB Tech 1 and RetroEngine (ten chapters, Lab -> Offices -> Marble Shrine -> broadcast).
-// 1.6.1: every local import carries ?v=2.0.0 so phones never mix a cached old module with new ones.
+// 1.6.1: every local import carries ?v=2.1.0 so phones never mix a cached old module with new ones.
 // This page only *hosts* DMB Tech 1: it loads the ten chapter maps, adds story cards between them,
 // seals each exit until that level's goal is met, and saves how far you got in localStorage.
-import { createRuntime } from '../dmbtech1.js?v=2.0.0';          // the DMB Tech 1 engine (same file the editor uses)
-import { mountPro } from './viewer.js?v=2.0.0';                  // Pro's turntable for the intro and ending cards
-import { sprayTitle } from './spray.js?v=2.0.0';                 // spray-paints the PRO title on the splash
-import { installJuice } from './juice.js?v=2.0.0';
-import { initInstall, onInstallChange, isInstalled, canPrompt, installSteps, promptInstall, offlineStatus, checkLatest, updateNow, APP_VERSION } from './install.js?v=2.0.0';   // 1.6.1: Play Online / Install App               // 1.6.0: hitmarkers, dash, streaks, orbs, Pro HUD, Web Audio SFX
-import { installMultiplayer } from '../mp/mp-app.js?v=2.0.0';         // 1.6.7: the lobby lives inside Pro, never the editor
-import { installFront, gradeOf } from './front.js?v=2.0.0';          // 2.0: Pro's own front end (title, menus, briefings, results, credits)
+import { createRuntime } from '../dmbtech1.js?v=2.1.0';          // the DMB Tech 1 engine (same file the editor uses)
+import { mountPro } from './viewer.js?v=2.1.0';                  // Pro's turntable for the intro and ending cards
+import { sprayTitle } from './spray.js?v=2.1.0';                 // spray-paints the PRO title on the splash
+import { installJuice } from './juice.js?v=2.1.0';
+import { initInstall, onInstallChange, isInstalled, canPrompt, installSteps, promptInstall, offlineStatus, checkLatest, updateNow, APP_VERSION } from './install.js?v=2.1.0';   // 1.6.1: Play Online / Install App               // 1.6.0: hitmarkers, dash, streaks, orbs, Pro HUD, Web Audio SFX
+import { installMultiplayer } from '../mp/mp-app.js?v=2.1.0';         // 1.6.7: the lobby lives inside Pro, never the editor
+import { installFront, gradeOf } from './front.js?v=2.1.0';          // 2.0: Pro's own front end (title, menus, briefings, results, credits)
+import { installAtmos } from './atmos.js?v=2.1.0';                // 2.1: server-room alarms (red beacon + PA voice) and outdoor searchlights
 
 initInstall();                                           // 1.6.1: catch beforeinstallprompt early + register sw.js
 const RT = createRuntime();                              // one engine instance for the whole campaign
 const JUICE = installJuice(RT, { levels: () => (CFG ? CFG.levels : []) });   // modern-feel layer (pro/juice.js)
+const ATMOS = installAtmos(RT);                          // 2.1: alarms + searchlights (pro/atmos.js), driven by each chapter's "atmos" in campaign.json
+// 2.1: Marble Shrine pale marble colour (campaign.json "marbleTint"). The wall/column materials are cached and shared
+// with other chapters (Catacomb Relay uses marble_dark walls), so the shrine gets tinted copies, never the shared ones.
+const MARBLE_TINTED = new WeakSet();
+const MARBLE_DEFS = { marble_dark: { rough: 0.46, metal: 0.05 }, marble_veined: { rough: 0.38, metal: 0.04 }, marble_stained: { rough: 0.48, metal: 0.03 }, marble_shrine: { rough: 0.4, metal: 0.04 } };   // same rough/metal as DMB Tech 1's TEX_DEFS
+function tintShrineMarble(h) {
+  const g = h && h.game; if (!g || !g.scene || !g.L || MARBLE_TINTED.has(g.scene)) return;
+  const lv = CFG.levels[g.index], tint = lv && lv.marbleTint; if (!tint) { MARBLE_TINTED.add(g.scene); return; }
+  MARBLE_TINTED.add(g.scene);
+  const rough = +(lv.marbleRough || 0);   // 2.1: matte shrine copies (Darcy approved the 0.85 look), shared materials keep theirs
+  const want = Object.keys(tint).filter(k => !k.startsWith('_')).map(k => [k, +tint[k], MARBLE_DEFS[k]]);
+  const copies = new Map();
+  g.scene.traverse(o => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+    const m = o.material; if (!m.isMeshStandardMaterial || !m.map || m.userData.shrineTint) return;
+    const hit = want.find(([, k, d]) => d && Math.abs(m.roughness - d.rough) < 1e-6 && Math.abs(m.metalness - d.metal) < 1e-6);
+    if (!hit || !(hit[1] > 0) || hit[1] === 1) return;
+    let c = copies.get(m); if (!c) { c = m.clone(); c.color.multiplyScalar(hit[1]); if (rough > 0) c.roughness = rough; c.userData.shrineTint = hit[1]; copies.set(m, c); }
+    o.material = c;
+  });
+}
+const atmosOf = i => (CFG && CFG.levels[i] && CFG.levels[i].atmos) || null;
+// 2.1: the sleeker look. campaign.json "look" sets the calmer film grain / edge fringing / vignette for every chapter (a chapter's grade can still override).
+const gradeFor = i => { const g = (CFG.levels[i] || {}).grade; const k = (CFG && CFG.look) || {}; return g ? Object.assign({}, k.grade || {}, g) : (k.grade ? Object.assign({}, k.grade) : null); };
+const lookOpts = () => { const k = (CFG && CFG.look) || {}; return { wallAO: k.wallAO || true, grime: k.grime != null ? k.grime : 1 }; };
 const $ = id => document.getElementById(id);             // tiny helper: element by id
 const card = $('card'), host = $('game');
 let CFG = null, LEVELS = [], handle = null, viewer = null, FRONT = null;
@@ -110,11 +136,12 @@ function exitGate(G) {
 /* ---------- starting and leaving the game ---------- */
 function startAt(index) {
   hideCard(); if (FRONT) FRONT.hide();
-  if (handle) { JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
+  if (handle) { ATMOS.stop(); JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
   const vm = CFG.viewModel;                                   // Pro's own arm cannon as the first-person Pulse Cannon
   const project = { name: CFG.name, levels: LEVELS, models: vm ? { [vm.slot]: Object.assign({}, vm, { src: new URL(vm.src, import.meta.url).href }) } : {} };  // src made absolute; len/flip/off size and aim it
   handle = RT.play(host, project, {
     level: index,                                             // chapter to open
+    autoPlay: true,                                           // 2.1: Deploy on the briefing starts the chapter; skip the engine's extra player-model start screen
     assetBase: '../',                                         // shared enemy/prop models + music live one folder up
     gameName: 'Pro',                                          // 1.5.1: engine screens say Pro / DMB Tech 1, never the editor's name
     exitGate,                                                 // our per-level seal (see above)
@@ -130,13 +157,13 @@ function startAt(index) {
     pack: CFG.pack || { inventory: false, regen: false },    // 1.6.3: points / score only (campaign.json can turn regen or the Pack on)
     safeSpawn: CFG.safeSpawn || { grace: 4 },                 // 1.6.3: start every chapter out of sight with a short "get ready" window
     toughness: CFG.toughness || null,                         // 1.6.4: Pro's harder campaign (HP / damage / fire rate / reactions, ramping per chapter)
-    post: { grade: CFG.levels[index].grade || null }, wallAO: true,
-    perLevel: i => ({ lighting: CFG.lighting ? Object.assign({}, CFG.lighting, (CFG.levels[i] || {}).lighting || {}) : null, grade: (CFG.levels[i] || {}).grade || null }),   // 2.0: chapter 7's lighting also applies when you walk in from chapter 6   // 2.0: DMB Tech 1 1.4.0 post stack + wall-base AO (Low quality turns the post stack off)
+    post: { grade: gradeFor(index) }, ...lookOpts(),         // 2.1: calmer grain + soft wall AO + lighter texture grime (campaign.json "look")
+    perLevel: i => ({ lighting: CFG.lighting ? Object.assign({}, CFG.lighting, (CFG.levels[i] || {}).lighting || {}) : null, grade: gradeFor(i) }),   // 2.0: chapter 7's lighting also applies when you walk in from chapter 6   // 2.0: DMB Tech 1 1.4.0 post stack + wall-base AO (Low quality turns the post stack off)
     lighting: CFG.lighting ? Object.assign({}, CFG.lighting, CFG.levels[index].lighting || {}) : null,   // 1.6.4: brighter ambient, bounce, fixtures and glowing accents (a chapter can tune its own)
     pauseExtras: [{ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App' }],
     onMenu: id => { if (id === 'install') installClick(); },
-    onQuit: () => { if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); },
-    onEvent: (ev, arg) => { trackRun(ev); JUICE.onEvent(ev, arg); if (ev === 'won') levelDone(arg); }  // 'won' fires when you step on an open exit pad
+    onQuit: () => { ATMOS.stop(); if (handle) { JUICE.detach(); handle.destroy(); handle = null; } titleCard(); },
+    onEvent: (ev, arg) => { trackRun(ev); JUICE.onEvent(ev, arg); if (ev === 'tick') { tintShrineMarble(handle); ATMOS.tick(handle, atmosOf, arg); } if (ev === 'won') { ATMOS.stop(); levelDone(arg); } }  // 'won' fires when you step on an open exit pad
   });
   JUICE.attach(handle, host.querySelector('.dfg-root') || host);   // Pro HUD + feel layer for this run
   writeSave({ level: index, done: false });                   // remember the chapter you are on
@@ -167,10 +194,10 @@ function levelDone(i) {
     if (b) b.click(); else startAt(next);                    // fallback: open the next map fresh
   } }));
 }
-function quitToTitle() { if (handle) { JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; } titleCard(); }
+function quitToTitle() { if (handle) { ATMOS.stop(); JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; } titleCard(); }
 function endingCard() {
   hideCard();
-  if (handle) { JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
+  if (handle) { ATMOS.stop(); JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
   const s = loadSave(), g = s.grades || {};
   const letters = Object.values(g), rank = { S: 5, A: 4, B: 3, C: 2, D: 1 };
   const avg = letters.length ? letters.reduce((a, l) => a + (rank[l] || 1), 0) / letters.length : 0;
@@ -341,8 +368,9 @@ function ensureMp() {
         cannon: CFG.cannon || null,                           // the same one-cannon kit in multiplayer
         tactics: CFG.tactics || null,                         // 2.0 r3: the same soldier tactics in co-op (each client already runs the room's enemies; kills sync through ehit)
         lighting: CFG.lighting ? Object.assign({}, CFG.lighting, lv.lighting || {}) : null,
+        post: { grade: gradeFor(idx) }, ...lookOpts(),            // 2.1: the same cleaner look in multiplayer
         musicNote: "Darcy D. Demby's tracks © DembySoftwareSystems, used in Pro with permission. Other tracks: CC0 or CC BY 4.0 (Kevin MacLeod, Shane Ivers, cinameng, Tsorthan Grove); see CREDITS.",
-        onQuit: () => { JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } closeLobbyUi(); titleCard(); }
+        onQuit: () => { ATMOS.stop(); JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } closeLobbyUi(); titleCard(); }
       };
     },
     playerCap: (loadSave().mp && loadSave().mp.players) || 4,
@@ -354,7 +382,7 @@ function ensureMp() {
 }
 function startAtMp(index, extra) {
   hideCard(); if (FRONT) FRONT.hide();
-  if (handle) { JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
+  if (handle) { ATMOS.stop(); JUICE.detach(); try { handle.destroy(); } catch (e) {} handle = null; }
   const vm = CFG.viewModel;
   const project = { name: CFG.name, levels: LEVELS, models: vm ? { [vm.slot]: Object.assign({}, vm, { src: new URL(vm.src, import.meta.url).href }) } : {} };
   const lv = CFG.levels[index] || {};
@@ -365,14 +393,14 @@ function startAtMp(index, extra) {
     pack: CFG.pack || { inventory: false, regen: false },
     safeSpawn: CFG.safeSpawn || { grace: 4 },
     toughness: CFG.toughness || null,
-    post: { grade: lv.grade || null }, wallAO: true,
-    perLevel: i => ({ lighting: CFG.lighting ? Object.assign({}, CFG.lighting, (CFG.levels[i] || {}).lighting || {}) : null, grade: (CFG.levels[i] || {}).grade || null }),
+    post: { grade: gradeFor(index) }, ...lookOpts(),
+    perLevel: i => ({ lighting: CFG.lighting ? Object.assign({}, CFG.lighting, (CFG.levels[i] || {}).lighting || {}) : null, grade: gradeFor(i) }),
     lighting: CFG.lighting ? Object.assign({}, CFG.lighting, lv.lighting || {}) : null,
     pauseExtras: [{ id: 'install', label: isInstalled() ? 'App installed · offline status' : 'Download / Install App' }],
     onMenu: id => { if (id === 'install') installClick(); },
-    onQuit: () => { JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } closeLobbyUi(); titleCard(); },
+    onQuit: () => { ATMOS.stop(); JUICE.detach(); if (handle) { try { handle.destroy(); } catch (e) {} handle = null; } closeLobbyUi(); titleCard(); },
     onEvent: (ev, arg) => {
-      JUICE.onEvent(ev, arg); if (ev === 'won') { markCleared(index); }
+      JUICE.onEvent(ev, arg); if (ev === 'tick') { tintShrineMarble(handle); ATMOS.tick(handle, atmosOf, arg); } if (ev === 'won') { ATMOS.stop(); markCleared(index); }
       // 2.0 r3: drive the room like the editor does. Pro never forwarded these, so the Ready countdown never reached FIGHT!,
       // poses only moved on the relay's own messages, and co-op kills / rockets / boss moves never reached the other players.
       if (!MP || !extra || !(extra.multiplayer || extra.coop)) return;
@@ -406,6 +434,8 @@ function registerProEnemies() {
   // 1.6.2: stock enemies get Pro's powers (soldiers shoot blue lightning, turrets fire lasers, ball walkers slam floor waves).
   // RT is Pro's own runtime copy, so the editor's enemies never change.
   for (const [id, mod] of Object.entries(CFG.enemyMods || {})) if (id[0] !== '_' && RT.ENEMY_DEFS[id]) Object.assign(RT.ENEMY_DEFS[id], mod);
+  // 2.1: a retired enemy that still turns up (a multiplayer map, a future map) wears its replacement's model, never the old eyeball walker.
+  for (const [from, to] of Object.entries(CFG.retire || {})) if (from[0] !== '_' && RT.ASSET_PACK['enemy_' + to]) RT.ASSET_PACK['enemy_' + from] = Object.assign({}, RT.ASSET_PACK['enemy_' + to]);
   if (!RT.PROP_DEFS.pro_prop) RT.PROP_DEFS.pro_prop = { name: 'Community model', solid: 0.3 };  // slot used by chapter 6
   // 1.6.6: set dressing (benches, counters, vending machines...). Registered at runtime, so the editor's palette never sees them.
   for (const [id, d] of Object.entries(CFG.props || {})) {
@@ -489,6 +519,7 @@ async function boot() {
       const level = RT.unpackLevel(await r.json()).level;     // DMB Tech 1's own .retro reader
       level.name = lv.name;                                   // show the chapter name in the HUD
       if (lv.swap) swapEnemies(level, lv.swap);               // put Pro's enemies into the stock maps
+      if (CFG.retire) level.ents.forEach(e => { if (e.t === 'enemy' && CFG.retire[e.s]) e.s = CFG.retire[e.s]; });   // 2.1: no eyeball Heavy Walkers left anywhere (every one becomes a Ballisticus Sentinel)
       if (lv.add) level.ents.push(...lv.add.map(e => Object.assign({}, e)));   // 1.6.6: Pro's props and security guards (planned on flat, connected floor beside walls)
       if (lv.floorRetex) {                                      // 2.0 r2: swap floor textures (the shrine's pale marble -> dark veined stone)
         const m = lv.floorRetex; level.floor = level.floor.map(t => (t && m[t]) || t);

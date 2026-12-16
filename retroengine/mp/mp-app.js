@@ -11,9 +11,9 @@
  *   3. wss://dembysoftwaresystems.com/ws   on https
  *   4. otherwise, same host as the page, path /ws
  */
-import { mountLobby } from './lobby.js?v=2.0.0';   // 1.6.1: ?v= so phones fetch the new lobby
-import { attachMultiplayer } from './mp-dmbtech1.js?v=2.0.0';
-import { makeAvatarPicker, thumbFor } from './avatar-picker.js?v=2.0.0';   // miniature previews (1.6.1: thumbs resolve from this file)
+import { mountLobby } from './lobby.js?v=2.1.0';   // 1.6.1: ?v= so phones fetch the new lobby
+import { attachMultiplayer } from './mp-dmbtech1.js?v=2.1.0';
+import { makeAvatarPicker, thumbFor } from './avatar-picker.js?v=2.1.0';   // miniature previews (1.6.1: thumbs resolve from this file)
 
 const NAME_KEY = 'retroengine.playerName';
 
@@ -252,6 +252,8 @@ export function installMultiplayer(api) {
   // 1.6.3: room mode. Co-op = no player-vs-player damage (only enemies and bosses hurt you).
   const pro = !!(api && api.pro) || proPreset();
   let roomMode = 'pvp', lastCreated = '';
+  // 2.1: the room code, kept on screen after the lobby is torn down so the host can share it.
+  let roomCode = '', codeEl = null;
   function pvpOn() { return roomMode !== 'coop' && canDamage(); }
   function setCountdown(sec) {
     const was = countdownLeft() > 0;
@@ -280,6 +282,8 @@ export function installMultiplayer(api) {
     if (cdEl && cdEl.parentNode) cdEl.parentNode.removeChild(cdEl);
     cdEl = null; lastCdText = ''; fightAt = 0; fightShownUntil = 0;
     if (waitEl && waitEl.parentNode) waitEl.parentNode.removeChild(waitEl);
+    if (codeEl && codeEl.parentNode) codeEl.parentNode.removeChild(codeEl);
+    codeEl = null; roomCode = '';
     waitEl = null; waitKey = ''; waitShownAt = 0; phase = 'waiting'; hostId = null; curMp = null;
     if (offKeys) { offKeys(); offKeys = null; }
   }
@@ -327,7 +331,8 @@ export function installMultiplayer(api) {
     if (!waitShownAt) waitShownAt = now();
     if (now() - waitShownAt < 2000) { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ } }
     const list = roster(curMp), n = list.length, rc = readyCount(list);
-    const key = JSON.stringify([list, isHost]);
+    showCodeChip(n);
+    const key = JSON.stringify([list, isHost, roomCode]);
     if (key === waitKey && waitEl) return;
     waitKey = key;
     if (!waitEl) {
@@ -350,6 +355,10 @@ export function installMultiplayer(api) {
     const meReady = curMp.isReady();
     waitEl.style.display = 'block';
     waitEl.innerHTML = '<div style="font:700 20px system-ui,sans-serif;color:#ffd24a">Waiting for players</div>'
+      + (roomCode ? '<div data-mp-code style="margin:8px 0 2px;padding:8px 10px;border:1px solid #2f5f70;border-radius:8px;background:rgba(20,40,50,.6)">'
+        + '<div style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#9fb0c2">Room code</div>'
+        + '<div data-mp-code-v style="font:700 30px/1.2 ui-monospace,monospace;letter-spacing:.14em;color:#7fe6ff">' + esc(roomCode) + '</div>'
+        + '<div style="font-size:12px;color:#9fb0c2">Tell your friend this code. They tap Join with a room code.</div></div>' : '')
       + '<div data-mp-count style="margin:4px 0 8px;color:#9fb0c2">' + rc + '/' + n + ' ready' + (roomMode !== 'coop' && n < 2 ? ' \u00b7 need 2 players' : '') + '</div>'
       + list.map(function (r) {
         return '<div data-mp-row style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid #222a35">'
@@ -359,6 +368,21 @@ export function installMultiplayer(api) {
       + '<button data-mp="ready" style="' + big + 'background:' + (meReady ? '#3a4250' : '#2fae5a') + ';color:#fff">' + (meReady ? 'Not ready' : 'Ready') + ' <small style="opacity:.6">(Y)</small></button>'
       + (isHost ? '<button data-mp="start" ' + ((roomMode !== 'coop' && n < 2) ? 'disabled ' : '') + 'style="' + big + 'background:' + ((roomMode !== 'coop' && n < 2) ? '#2a2f38;color:#667' : '#d9822b;color:#fff') + '">Start now <small style="opacity:.6">(G)</small></button>' : '')
       + '<div style="margin-top:8px;color:#7d8a9a;font-size:13px">Starts when everyone is Ready' + (isHost ? ', or press Start.' : ' or the host presses Start.') + ' No damage until FIGHT!</div>';
+  }
+
+  // Small code badge, top-left, for when the waiting panel is hidden (pause menu, countdown, match).
+  function showCodeChip(n) {
+    if (!roomCode) return;
+    if (!codeEl) {
+      codeEl = document.createElement('div');
+      codeEl.id = 'mp-room-code';
+      codeEl.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9998;pointer-events:none;padding:4px 8px;border-radius:6px;'
+        + 'background:rgba(8,10,14,.75);border:1px solid #2f5f70;color:#9fb0c2;font:600 12px/1.3 system-ui,sans-serif;letter-spacing:.08em;';
+      document.body.appendChild(codeEl);
+    }
+    codeEl.innerHTML = 'ROOM <b style="color:#7fe6ff;font:700 16px ui-monospace,monospace;letter-spacing:.12em"></b>';
+    codeEl.querySelector('b').textContent = roomCode;
+    codeEl.style.display = 'block';
   }
 
   function playerName() {
@@ -599,6 +623,7 @@ export function installMultiplayer(api) {
     }
     const level = override || (project && project.levels && project.levels[idx]) || null;
     const roomRow = rooms.find ? rooms.find(function (r) { return r && welcome && r.id === welcome.room; }) : null;
+    roomCode = String((welcome && welcome.room) || (socket && socket.room) || '');
     roomMode = modeOfName((welcome && welcome.roomName) || (roomRow && roomRow.name) || lastCreated);
     try { window.RETROENGINE_MP_MODE = roomMode; } catch (e) { /* ignore */ }
     const slot = (welcome && welcome.peers && welcome.peers.length) || 0;

@@ -1,5 +1,24 @@
 # Changelog
 
+## Pro 2.1.0 (2026-12-15): cheap fix round
+
+Darcy D. Demby, Chief Software Architect, DembySoftwareSystems.
+
+Pro **2.1.0** on DMB Tech 1 **1.5.2**. Every new engine option is opt-in; the editor's look and maps are unchanged and old .retro maps load as before.
+
+- **No eyeball walkers left.** 2.0 swapped only some Heavy Walkers (robot_legs_gun.glb) for the Ballisticus Sentinel; 10 were left (Lab 4, Yard 1, Drains 2, Roof 1, Shrine 2). A new campaign.json "retire" table turns every Heavy Walker into a Sentinel in every chapter, single player and multiplayer, and a retired enemy that still turns up wears the Sentinel model. Count after the swap: 0 heavies, 28 sentinels across the ten chapters.
+- **Marble Shrine blowout capped.** New engine option lighting.fixtureMax caps only the brightest fixtures (the shrine's strongest lights reached about 5x on near-white marble, worst on phones where Auto quality drops the post stack). Dimmer fixtures, the body light, exposure and the grade are unchanged, so the hall is not darker.
+- **Server-room alarm (pro/atmos.js).** Walk into a server room (Ch 1 Lab, Ch 6 Catacomb Relay, Ch 7 Lobby; found from the server racks in each map) and a red ceiling beacon spins with its beam sweeping the walls, a quiet two-tone siren runs, nearby guards are alerted and the facility PA says "Warning. Intruder detected in the server room." Clear the room and the PA says "Server room secure. Alarm reset." One alarm per server wing per run; one extra light, none on Low quality.
+- **Searchlights.** The Lab's yard (4), the Yard (3) and the Roof (3) get tall lamps whose beams sweep the ground: a soft light cone plus a bright pool on the floor, with real light from the two lamps nearest you (none on Low).
+- **Lightning soldiers are blue-white.** The energy-demon look lost its violet: a dark electric-blue body, white-hot core, blue-white crackle, white / ice-blue / electric-blue arcs with a soft blue glow riding along each arc, and a blue-white flicker light.
+- **Sleeker, cleaner look.** campaign.json "look": film grain 0.035 -> 0.01, edge colour fringing 0.006 -> 0.0015, a lighter vignette, a soft neutral wall-base shadow (wallAO "soft") instead of the brown grime band, and texture grime at half strength (engine option grime). Each chapter keeps its grade and mood.
+- **Multiplayer.** Root cause of "stopped working": the dembysoftwaresystems.com relay gained an Origin allow-list in its Site v2 update (Dec 10, 2026) that does not include ddemby424.github.io, where Pro is served, so every Pro player is closed with 1008 "origin" and the lobby showed "Server offline". The game protocol itself still works end to end. The lobby now says "Server refused this site" with a clear line instead of "Server offline". The server needs a one-line allow-list change (not part of this build).
+- **Marble colour.** Darcy approved the darker shrine marble. Only the Marble Shrine changes: marble_dark 0.34, marble_veined 0.32, marble_stained 0.20, marble_shrine 0.75, with roughness 0.85 on the shrine's own copies so the stone is more matte. Shared marble in other chapters is unchanged.
+- **Room-code join.** The host sees the room code on the waiting screen and in a small ROOM badge. Join with a room code sits at the top of the Pro lobby. A code that has no room shows an error instead of starting a separate game.
+- **No extra start screen.** Deploy on the briefing starts the chapter. The extra player-model screen is skipped.
+- **Eight suit colours.** The Pro suit is kept, with four more colours: Violet, Orange, Cobalt and White.
+- **Cache-busting:** ?v=2.1.0 on every local import, pro-files-2.1.0 service worker (pre-caches atmos.js and the PA lines), pro/version.json 2.1.0 / DMB Tech 1 1.5.2.
+
 ## Pro 2.0.0 (2026-12-05): Pandemonium Inc. art direction, a fair Minotaur, post-processing, results and credits
 
 Darcy D. Demby, Chief Software Architect, DembySoftwareSystems.

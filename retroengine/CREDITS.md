@@ -195,3 +195,8 @@ The reflective Pro suit colours (metallic clearcoat, no body glow) are original 
 Original work (2.0): the Pandemonium Inc. front end (lit CSS set, film grain generated in code, scanlines, line icons), the synthesised UI sounds and boss warning sounds, the results screen and grade stamp, the credits roll, DMB Tech 1 1.4.0's post stack (bloom, colour grade, vignette, grain, chromatic aberration), wall-base AO / grime shader and the boss phase rules. No new third-party models, textures or music were added in 2.0.
 
 Original work (2.0, DMB Tech 1 1.5.0): the arm cannon's four mode icons, collar glow and reconfigure animation, the radial mode selector, the click/clack, EMP charge and discharge, .50 Cal, overheat and vent sounds (all synthesised in code), the new explosion layers (fireball sprite and spark textures drawn on a canvas, shockwave rings, debris, embers, scorch, light flash), the shrine's blood-overcast sky, enemy call-out barks (on-screen text with a synthesised radio blip) and the checkpoint system. No new third-party assets.
+
+## PRO 2.1: facility PA voice
+
+- "Warning. Intruder detected in the server room." and "Server room secure. Alarm reset." (pro/assets/vo/pa_intruder.mp3, pa_clear.mp3): generated with Piper TTS (MIT, https://github.com/rhasspy/piper), voice en_US "kristin" (medium), https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/kristin/medium. Its model card lists the dataset as LibriVox recordings, licence: public domain. Filtered (band-pass, light echo) to sound like a PA.
+- Siren: synthesised at run time (Web Audio). Beacon, light cones and floor pools: procedural.

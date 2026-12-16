@@ -28,7 +28,7 @@
  *   session.disconnect();
  */
 
-import { connect } from './mp.js?v=2.0.0';   // 1.6.1: cache-busted, same URL as lobby.js
+import { connect } from './mp.js?v=2.1.0';   // 1.6.1: cache-busted, same URL as lobby.js
 
 function findCreate(engine) {
   if (!engine) return null;
@@ -101,7 +101,10 @@ export function attachMultiplayer(engine, opts) {
     if (!peer || !peer.id) return null;
     if (remotes.has(peer.id)) return remotes.get(peer.id);
     let rp = null;
-    try { rp = create(peer.modelId || profile.modelId || 'default'); }
+    let modelId = peer.modelId || profile.modelId || 'default';
+    // 2.1: Pro shows other players in the Pro suit. An old saved mech (George, Leela, ...) becomes cyan.
+    if (/\/pro\//.test(location.pathname) && String(modelId).indexOf('pro_') !== 0) modelId = 'pro_cyan';
+    try { rp = create(modelId); }
     catch (e) { console.error('createRemotePlayer failed:', e); }
     // Hidden until the first tick places it (it is created at 0,0, inside a wall).
     if (rp && rp.mesh) rp.mesh.visible = false;

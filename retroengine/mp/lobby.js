@@ -26,7 +26,7 @@
  * which is what the 1.2 player models will use.
  */
 
-import { connect } from './mp.js?v=2.0.0';   // 1.6.1: same cache-busted URL as mp-dmbtech1.js (one shared module)
+import { connect } from './mp.js?v=2.1.0';   // 1.6.1: same cache-busted URL as mp-dmbtech1.js (one shared module)
 
 // Fallback lists so the menu works even if the caller passes nothing.
 const DEFAULT_LEVELS = [
@@ -227,6 +227,11 @@ export function mountLobby(container, options) {
     tabs.hidden = true; roomsPane.hidden = true; root.classList.add('mpl-no-rooms');
   }
 
+  // 2.1: Pro has no room list, so joining a friend is by code. On a folded phone the code box
+  // used to sit under Create, below the fold. Mark the lobby so the CSS can move it to the top.
+  const codeFirst = !!(options.hideRooms || options.brand === 'pro');
+  if (codeFirst) root.classList.add('mpl-code-first');
+
   // In-room strip (shown after a successful join).
   const inRoom = el('div', 'mpl-inroom');
   inRoom.hidden = true;
@@ -350,9 +355,14 @@ export function mountLobby(container, options) {
   const joinCodeBtn = el('button', 'mpl-btn primary', 'Join'); joinCodeBtn.type = 'button';
   codeRow.appendChild(codeInput); codeRow.appendChild(joinCodeBtn);
   joinSec.appendChild(codeRow);
-  createSec.appendChild(joinSec);
+  if (codeFirst) {
+    joinSec.appendChild(el('div', 'mpl-code-tip', 'Joining a friend? Type their room code here. Only one player presses Create room.'));
+    playPane.insertBefore(joinSec, playPane.firstChild);          // top of the lobby, above the suit preview
+  } else {
+    createSec.appendChild(joinSec);
+  }
   const errEl = el('div', 'mpl-error', '');
-  createSec.appendChild(errEl);
+  if (codeFirst) joinSec.appendChild(errEl); else createSec.appendChild(errEl);   // 2.1: Pro join errors show right under the code box
   forms.appendChild(createSec);
 
   // "Open rooms": header + flat list.
@@ -419,6 +429,7 @@ export function mountLobby(container, options) {
       if (!full) {
         btn.addEventListener('click', function () {
           setError('');
+          codeJoin = null;
           mp.joinRoom(room.id, currentProfile());
         });
       }
@@ -461,13 +472,14 @@ export function mountLobby(container, options) {
 
   // If the phone line never comes up, say so clearly. Single-player
   // still works — just press Back and start a campaign as usual.
+  let refused = false;   // 2.1: the server turned this page's address away (close 1008 'origin'): say so instead of "Server offline"
   let offlineTimer = setTimeout(function () {
-    if (!mp.connected) setStatus('Server offline', 'bad');
+    if (!mp.connected && !refused) setStatus('Server offline', 'bad');
   }, 2500);
   function clearOffline() { if (offlineTimer) { clearTimeout(offlineTimer); offlineTimer = null; } }
 
   mp.on('open', function () { setStatus('Connecting…', 'wait'); });
-  mp.on('hello', function () { clearOffline(); setStatus('Connected', 'ok'); });
+  mp.on('hello', function () { refused = false; clearOffline(); setStatus('Connected', 'ok'); setError(''); });
   mp.on('rooms', function (list) {
     if (mp.connected) { clearOffline(); setStatus('Connected', 'ok'); }
     renderRooms(list);
@@ -476,26 +488,43 @@ export function mountLobby(container, options) {
     clearOffline();
     setStatus('Connected', 'ok');
     setError('');
+    if (codeJoin) {
+      const tried = codeJoin;
+      codeJoin = null;
+      if (!(w.peers && w.peers.length)) {
+        try { mp.leaveRoom(); } catch (e) { /* ignore */ }
+        hideInRoom();
+        setError('No room with code "' + tried + '". Check the code on your friend\'s screen, then try again.');
+        try { codeInput.focus(); codeInput.select(); } catch (e) { /* ignore */ }
+        return;                                                   // don't start a separate game
+      }
+    }
     showInRoom(w);
     if (typeof options.onJoin === 'function') options.onJoin(w, currentProfile());
   });
   mp.on('parted', function () { hideInRoom(); });
   mp.on('disconnect', function (ev) {
     if (ev && ev.manual) { setStatus('Disconnected', 'bad'); return; }
+    if (ev && ev.code === 1008 && /origin/i.test(ev.reason || '')) {
+      refused = true; clearOffline();
+      setStatus('Server refused this site', 'bad');
+      setError('The multiplayer server is not accepting players from this web address yet. Single player still works.');
+      return;
+    }
     setStatus('Reconnecting…', 'wait');
     if (offlineTimer) clearTimeout(offlineTimer);
     offlineTimer = setTimeout(function () {
-      if (!mp.connected) setStatus('Server offline', 'bad');
+      if (!mp.connected && !refused) setStatus('Server offline', 'bad');
     }, 2500);
   });
-  mp.on('reconnect', function () { setStatus('Reconnecting…', 'wait'); });
+  mp.on('reconnect', function () { if (!refused) setStatus('Reconnecting…', 'wait'); });
   mp.on('error', function (e) {
     const msg = (e && e.message) || 'error';
     // 1.6.1: socket-level failures ("WebSocket error") only change the status dot; the red line under
     // Create is kept for real answers from the server (room full, bad name …).
     if (!(e && (e.code === 'socket' || e.code === 'open'))) setError(msg);
     if (e && e.code === 'room_full') setError('That room is full.');
-    if (!mp.connected) {
+    if (!mp.connected && !refused) {
       // "WebSocket error" is cryptic; show the friendly offline line.
       setStatus('Server offline', 'bad');
     }
@@ -518,6 +547,7 @@ export function mountLobby(container, options) {
     let levelName = levelId;
     for (let i = 0; i < levels.length; i++) if (levels[i].id === levelId) levelName = levels[i].name;
     setError('');
+    codeJoin = null;
     mp.createRoom({
       name: roomName,
       level: levelId,
@@ -527,10 +557,15 @@ export function mountLobby(container, options) {
       max: playerCap || (mDef && mDef.max) || 4
     });
   });
+  // 2.1: the relay starts a NEW room when you join a code that doesn't exist, so a mistyped code
+  // quietly put the second player in their own game. A code join that is answered with nobody
+  // else in the room means that code had no room: leave it and say so, instead of starting a game.
+  let codeJoin = null;          // the code we asked to join, until its welcome arrives
   joinCodeBtn.addEventListener('click', function () {
     const code = (codeInput.value || '').trim();
     if (!code) { setError('Enter a room code to join a friend.'); return; }
     setError('');
+    codeJoin = code;
     mp.joinRoom(code, currentProfile());
   });
   codeInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); joinCodeBtn.click(); } });

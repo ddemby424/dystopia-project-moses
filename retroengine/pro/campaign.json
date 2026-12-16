@@ -1,7 +1,7 @@
 {
   "id": "pro",
   "name": "PRO",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "saveKey": "retroengine.pro.campaign.v2",
   "legacySaveKeys": [
     "retroengine.pro.campaign.v1"
@@ -362,6 +362,11 @@
       "lighting": {
         "fogTint": "#10201f",
         "fogTintK": 0.55
+      },
+      "_atmos": "2.1: server-room alarm (red beacon, siren, PA voice) and sweeping searchlights over the open-sky ground. See pro/atmos.js.",
+      "atmos": {
+        "alarm": true,
+        "searchlights": 4
       }
     },
     {
@@ -528,6 +533,10 @@
       "lighting": {
         "fogTint": "#2a1d10",
         "fogTintK": 0.55
+      },
+      "_atmos": "2.1: sweeping searchlights over the open-sky ground. See pro/atmos.js.",
+      "atmos": {
+        "searchlights": 3
       }
     },
     {
@@ -976,6 +985,10 @@
       "lighting": {
         "fogTint": "#0b1020",
         "fogTintK": 0.55
+      },
+      "_atmos": "2.1: sweeping searchlights over the open-sky ground. See pro/atmos.js.",
+      "atmos": {
+        "searchlights": 3
       }
     },
     {
@@ -1069,6 +1082,10 @@
         "fixtureRange": 1.55,
         "exposure": 1.24,
         "fog": 0.6
+      },
+      "_atmos": "2.1: server-room alarm (red beacon, siren, PA voice) . See pro/atmos.js.",
+      "atmos": {
+        "alarm": true
       }
     },
     {
@@ -2119,6 +2136,10 @@
         "gain": 1,
         "gam": 1.12,
         "hi": 0.4
+      },
+      "_atmos": "2.1: server-room alarm (red beacon, siren, PA voice) . See pro/atmos.js.",
+      "atmos": {
+        "alarm": true
       }
     },
     {
@@ -4735,7 +4756,9 @@
           0.85,
           0.38,
           0.45
-        ]
+        ],
+        "_why21": "2.1: Darcy: the white marble got way too bright as the lights came on near you. The strongest lab-preset fixtures reached about 5x (2.2 x 1.45 x 1.6) on near-white marble, which blew out to white, worst on phones where Auto quality drops the post stack. Now fixtureMax 2.4 caps only the brightest fixtures (dimmer ones, the body light, exposure and the colour grade are unchanged from 2.0), so the hall is not darker anywhere.",
+        "fixtureMax": 2.4
       },
       "file": "marble-shrine.retro",
       "_floorRetex": "2.0 r2: the shrine floor was pale white marble that washed out under any light. It now uses DMB Tech 1's darker, heavily veined shrine stone (slab joints, blood-red veins); stained marble and the dark marble trims stay.",
@@ -4743,6 +4766,14 @@
         "marble": "marble_shrine",
         "marble_veined": "marble_shrine"
       },
+      "marbleTint": {
+        "_why": "2.1: Darcy: changing the colour of the marble may fix it. The shrine marble gets this albedo multiplier on copies of the shared materials (so Catacomb Relay and other chapters do not change): marble_dark walls and trims, marble_veined columns, marble_stained hall floor (water cells too), marble_shrine floor slabs. With marbleRough 0.85 (matte copies, less pale sheen) this is the look Darcy approved on Dec 15 (t3r shots).",
+        "marble_dark": 0.34,
+        "marble_veined": 0.32,
+        "marble_stained": 0.20,
+        "marble_shrine": 0.75
+      },
+      "marbleRough": 0.85,
       "name": "10 · The Marble Shrine",
       "brief": "THE MARBLE SHRINE. The cult's altar. The minotaur on the throne is AntiLegend's avatar. Clear the minions and kill the beast. The exit stays sealed until it falls.",
       "goal": {
@@ -5039,6 +5070,10 @@
       }
     }
   },
+  "_retire": "2.1: Darcy asked for the big eyeball Heavy Walkers (robot_legs_gun.glb) to be gone. 2.0 only swapped some of them (10 were left: Lab 4, Yard 1, Drains 2, Roof 1, Shrine 2). Now every enemy listed here becomes its replacement in every chapter, single player and multiplayer, and a retired enemy that still turns up wears the replacement's model.",
+  "retire": {
+    "heavy": "sentinel"
+  },
   "assetHooks": {
     "_about": "Drop a file in pro/assets/, set its \"enabled\" to true, and Pro uses it on the next load (1.6.2: disabled hooks are never requested, so there are no 404s).",
     "prop_pro_prop": {
@@ -5279,6 +5314,16 @@
   },
   "_about10": "1.6.6: ten chapters. Saves store the map slug, so an old save still opens the right chapter after the three office floors were inserted.",
   "_post": "2.0: DMB Tech 1 1.4.0 post stack (bloom on emissives and muzzle flashes, ACES, per-chapter colour grade, vignette, light film grain, a touch of edge chromatic aberration) and wall-base AO + grime. Each chapter has its own grade (tint, shadow lift, saturation, contrast) and fog tint for a distinct mood. Off on the Low quality setting.",
+  "_look": "2.1: a sleeker, cleaner look (less grit). Film grain 0.035 -> 0.01, edge colour fringing 0.006 -> 0.0015, a lighter vignette, a soft neutral wall-base shadow instead of the brown grime band, and texture grime at half strength. Each chapter keeps its own colour grade and mood.",
+  "look": {
+    "grade": {
+      "grain": 0.01,
+      "ca": 0.0015,
+      "vig": 0.36
+    },
+    "wallAO": "soft",
+    "grime": 0.5
+  },
   "support": {
     "_about": "2.0: the 'Support the developer' button in the credits. Off until Darcy fills in a real https link (Ko-fi, itch.io, etc.) and sets enabled to true. See MONETIZATION.md.",
     "enabled": false,
@@ -5296,7 +5341,7 @@
     "engine": [
       [
         "DMB Tech 1",
-        "engine 1.5.1"
+        "engine 1.5.2"
       ],
       [
         "RetroEngine",
@@ -5359,6 +5404,15 @@
           [
             "Black Ops One · Chakra Petch",
             "OFL 1.1"
+          ]
+        ]
+      },
+      {
+        "h": "Voice",
+        "items": [
+          [
+            "Facility PA voice",
+            "Piper TTS · voice \"kristin\" (public-domain LibriVox data)"
           ]
         ]
       }

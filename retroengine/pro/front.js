@@ -2,7 +2,7 @@
 // Art direction: Pandemonium Inc. corporate horror. Near-black, bone white, hazard amber, one blood-red accent.
 // Fonts (SIL OFL, self-hosted in assets/fonts): Big Shoulders Display for display type, IBM Plex Mono for text.
 // Everything here is plain DOM + CSS; the hero is the live 3D suit (viewer.js) standing in a lit CSS set.
-import { mountPro } from './viewer.js?v=2.0.0';
+import { mountPro } from './viewer.js?v=2.1.0';
 
 const ICON = {   // one consistent 24px line-icon set (2px stroke, square caps)
   play: '<path d="M7 4l12 8-12 8z"/>',
@@ -97,7 +97,7 @@ export function installFront(o) {
     <footer class="fr-foot"><span class="fr-badge">BUILT WITH <b>DMB TECH 1</b> AND RETROENGINE</span><span class="fr-ver"></span><span class="fr-by">DARCY D. DEMBY · DEMBYSOFTWARESYSTEMS</span></footer>`;
   document.body.appendChild(root);
   const panel = root.querySelector('.fr-panel'), canvas = root.querySelector('.fr-hero');
-  root.querySelector('.fr-ver').textContent = 'v' + (o.version || '2.0.0');
+  root.querySelector('.fr-ver').textContent = 'v' + (o.version || '2.1.0');
   let viewer = null, screen = '', heroTimer = 0;
   function hero(on) {
     if (on && !viewer) { viewer = mountPro(canvas, { spin: 0.16, mood: 'pro2' }); viewer.ready.then(ok => root.classList.toggle('live', !!ok)); }
