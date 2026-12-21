@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" fill="#0b0a09"/>
+  <rect x="8" y="8" width="112" height="112" fill="none" stroke="#f2a900" stroke-width="4"/>
+  <polygon points="64,22 98,104 30,104" fill="#2a2e33" stroke="#c9d0d6" stroke-width="3"/>
+  <rect x="54" y="58" width="20" height="28" fill="#8b939c"/>
+  <text x="64" y="120" text-anchor="middle" font-size="14" fill="#ece4d4" font-family="sans-serif">PROXP</text>
+</svg>
